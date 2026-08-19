@@ -1,3 +1,22 @@
+server:
+  port: 8085
+
 spring:
   application:
     name: losQueensAgro
+  data:
+    mongodb:
+      database: losqueensagro_db
+      uri: mongodb://admin:mongo12345@localhost:27017/?authSource=admin
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+logging:
+  level:
+    org.springframework.data.mongodb.core.ReactiveMongoTemplate: DEBUG
