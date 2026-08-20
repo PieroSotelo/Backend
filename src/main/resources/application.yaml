@@ -7,7 +7,7 @@ spring:
   data:
     mongodb:
       database: losqueensagro_db
-      uri: mongodb://admin:mongo12345@localhost:27017/?authSource=admin
+      uri: mongodb://admin:admin12345@localhost:27017/?authSource=admin
 
 springdoc:
   api-docs:

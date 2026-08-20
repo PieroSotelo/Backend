@@ -1,0 +1,72 @@
+package pe.edu.vallegrande.losQueensAgro.rest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import pe.edu.vallegrande.losQueensAgro.model.Person;
+import pe.edu.vallegrande.losQueensAgro.service.PersonService;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+@CrossOrigin(origins = "*")
+@RestController
+@RequestMapping("/api/person")
+@Tag(name = "Person API", description = "Endpoints para gestionar personas con Mongo Reactive")
+public class PersonController {
+
+    private final PersonService personService;
+
+    @Autowired
+    public PersonController(PersonService personService) {
+        this.personService = personService;
+    }
+
+    @GetMapping
+    @Operation(summary = "Get All Person")
+    public Flux<Person> findAll() {
+        return personService.findAll();
+    }
+
+    @GetMapping("/state/{state}")
+    @Operation(summary = "Get Person By STATE")
+    public Flux<Person> findBystate(@PathVariable String state) {
+        return personService.findByState(state);
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Get Person By ID")
+    public Mono<ResponseEntity<Person>> findById(@PathVariable String id) {
+        return personService.findById(id)
+                .map(ResponseEntity::ok)
+                .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping("/save")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Save Person")
+    public Mono<Person> save(@Valid @RequestBody Person person) {
+        return personService.save(person);
+    }
+
+    @PutMapping("/update/{id}")
+    @Operation(summary = "Update Person")
+    public Mono<Person> update(@PathVariable String id, @Valid @RequestBody Person person) {
+        return personService.update(id, person);
+    }
+
+    @PatchMapping("/delete/{id}")
+    @Operation(summary = "Logical Delete Person")
+    public Mono<Person> delete(@PathVariable String id) {
+        return personService.delete(id);
+    }
+
+    @PatchMapping("/restore/{id}")
+    @Operation(summary = "Logical Restore Person")
+    public Mono<Person> restore(@PathVariable String id) {
+        return personService.restore(id);
+    }
+
+}
