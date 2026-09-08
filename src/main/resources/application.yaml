@@ -1,14 +1,13 @@
 server:
-  port: 8085
+  port: ${SERVER_PORT:8081}
 
 spring:
   application:
     name: losQueensAgro
   data:
     mongodb:
-      database: losqueensagro_db
-      uri: mongodb://admin:mongo12345@localhost:27017/?authSource=admin 
-
+      database: ${MONGO_DATABASE}
+      uri: ${MONGO_URI}
 springdoc:
   api-docs:
     enabled: true
