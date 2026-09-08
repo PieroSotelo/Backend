@@ -1,0 +1,12 @@
+# kubectl apply -f piero-sotelo-23-configmap.yml
+# kubectl delete -f piero-sotelo-23-configmap.yml
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: piero-sotelo-23-configmap
+  namespace: piero-sotelo-23-namespace
+data:
+  MONGO_DATABASE: losqueensagro_db
+  MONGO_URI: mongodb://admin:mongo12345@localhost:27017/?authSource=admin
+  SERVER_PORT: "8081"

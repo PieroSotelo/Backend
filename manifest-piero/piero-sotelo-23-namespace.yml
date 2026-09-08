@@ -1,0 +1,7 @@
+# kubectl create namespace piero-sotelo-23-namespace (COMANDO)
+# kubectl apply -f piero-sotelo-23-namespace.yml (yml)
+# kubectl delete -f piero-sotelo-23-namespace.yml (yml)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: piero-sotelo-23-namespace

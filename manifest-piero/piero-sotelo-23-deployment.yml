@@ -1,0 +1,26 @@
+# kubectl apply -f piero-sotelo-23-deployment.yml
+# kubectl delete -f piero-sotelo-23-deployment.yml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: piero-sotelo-23-deployment
+  namespace: piero-sotelo-23-namespace
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: piero-sotelo-23-deployment        # Debe coincidir con las etiquetas del Service
+  template:
+    metadata:
+      labels:
+        app: piero-sotelo-23-deployment      # Debe coincidir con las etiquetas del Service
+    spec:
+      containers:
+      - name: piero-sotelo-23-container
+        image: pierosotelo/s5-springwebflux-mongodb:latest   # Reemplaza con tu imagen Docker Hub
+        imagePullPolicy: Always        # IfNotPresent | Always Evitar traer siempre la última versión si hay una actual
+        envFrom:
+        - secretRef:
+            name: piero-sotelo-23-secret  # Esto cargará todos los valores del Secret como variables de entorno
+        #- configMapRef:
+        #    name: piero-sotelo-23-configmap # Esto cargará todos los valores del ConfigMap como variables de entorno

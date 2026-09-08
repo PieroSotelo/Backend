@@ -1,0 +1,58 @@
+# MINIKUBE FUNCIONA EN CODESPACE
+# KUBECTL FUNCIONA DIRECTO EN KILLERCODA (SIN MINIKUBE)
+
+# consultar versión de minikube
+minikube version
+
+# consultar si minikube esta en start o stop
+minikube status
+
+# iniciar clúster kubernetes
+minikube start
+
+# ingresar a la carpeta de los manifiestos de kubernetes (manifest)
+cd manifest-piero
+
+# listar namespace
+kubectl get namespace
+kubectl get ns
+
+# crear un namespace "piero-sotelo-23-namespace" por comando mediante un archivo: "piero-sotelo-23-namespace.yml"
+kubectl apply -f piero-sotelo-23-namespace.yml
+
+# consultar namespace en uso por "default" | LINUX
+kubectl config view --minify | grep namespace
+
+# consultar namespace en uso por "default" | WINDOWS
+kubectl config view --minify | findstr namespace
+
+# cambiar un namespace en uso por "default" a "piero-sotelo-23-namespace"
+kubectl config set-context --current --namespace=piero-sotelo-23-namespace
+
+# consultar todos los recursos de un namespace "piero-sotelo-23-namespace"
+kubectl get all -n piero-sotelo-23-namespace
+
+# consultar todos los recursos y secret de un namespace "piero-sotelo-23-namespace"
+kubectl get all,secrets,configmaps -n piero-sotelo-23-namespace
+
+# listar services del namespace "piero-sotelo-23-namespace" | CODESPACE
+minikube service piero-sotelo-23-service -n piero-sotelo-23-namespace
+minikube service list
+
+# probar el proyecto dentro del clúster con curl | CODESPACE
+curl http://192.168.49.2:30001/v1/api/customer
+
+# crear un túnel de puerto la máquina local (host) y el clúster de Kubernetes | CODESPACE
+kubectl port-forward service/piero-sotelo-23-service 8081:30001
+
+
+
+# -----------------------------------------------------------------------------------------
+# Consultar INTERNAL-IP del nodo de Kubernetes | KILLERCODA
+kubectl get nodes -o wide
+
+# probar el proyecto dentro del clúster con curl | KILLERCODA
+curl http://172.30.1.2:30001/v1/api/customer
+
+# crear un túnel de puerto la máquina local (host) y el clúster de Kubernetes | KILLERCODA
+kubectl port-forward service/piero-sotelo-23-service 30001:30001
