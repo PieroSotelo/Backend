@@ -1,0 +1,26 @@
+# kubectl apply -f aynara-nolazco-14-deployment.yml
+# kubectl delete -f aynara-nolazco-14-deployment.yml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aynara-nolazco-14-deployment
+  namespace: aynara-nolazco-14-namespace
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: aynara-nolazco-14-deployment
+  template:
+    metadata:
+      labels:
+        app: aynara-nolazco-14-deployment
+    spec:
+      containers:
+      - name: aynara-nolazco-14-container
+        image: aynaranolazco/s5-springwebflux-mongodb:latest
+        imagePullPolicy: Always
+        envFrom:
+        - secretRef:
+            name: aynara-nolazco-14-secret
+        #- configMapRef:
+        #    name: aynara-nolazco-14-configmap

@@ -1,0 +1,15 @@
+# kubectl apply -f aynara-nolazco-14-service.yml
+# kubectl delete -f aynara-nolazco-14-service.yml
+apiVersion: v1
+kind: Service
+metadata:
+  name: aynara-nolazco-14-service
+  namespace: aynara-nolazco-14-namespace
+spec:
+  type: NodePort
+  ports:
+  - port: 30002
+    targetPort: 8081
+    nodePort: 30002
+  selector:
+    app: aynara-nolazco-14-deployment

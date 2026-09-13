@@ -1,0 +1,63 @@
+# MINIKUBE FUNCIONA EN CODESPACE
+# KUBECTL FUNCIONA DIRECTO EN KILLERCODA (SIN MINIKUBE)
+
+# consultar versión de minikube
+minikube version
+
+# consultar si minikube esta en start o stop
+minikube status
+
+# iniciar clúster kubernetes
+minikube start
+
+# ingresar a la carpeta de los manifiestos de kubernetes (manifest)
+cd manifest-aynara
+
+# listar namespace
+kubectl get namespace
+kubectl get ns
+
+# crear un namespace "aynara-nolazco-14-namespace" por comando mediante un archivo: "aynara-nolazco-14-namespace.yml"
+kubectl apply -f aynara-nolazco-14-namespace.yml
+
+# consultar namespace en uso por "default" | LINUX
+kubectl config view --minify | grep namespace
+
+# consultar namespace en uso por "default" | WINDOWS
+kubectl config view --minify | findstr namespace
+
+# cambiar un namespace en uso por "default" a "aynara-nolazco-14-namespace"
+kubectl config set-context --current --namespace=aynara-nolazco-14-namespace
+
+# consultar todos los recursos de un namespace "aynara-nolazco-14-namespace"
+kubectl get all -n aynara-nolazco-14-namespace
+
+# consultar todos los recursos y secret de un namespace "aynara-nolazco-14-namespace"
+kubectl get all,secrets,configmaps -n aynara-nolazco-14-namespace
+
+# listar services del namespace "aynara-nolazco-14-namespace" | CODESPACE
+minikube service aynara-nolazco-14-service -n aynara-nolazco-14-namespace
+minikube service list
+
+# probar el proyecto dentro del clúster con curl | CODESPACE
+curl http://192.168.49.2:30002
+
+# crear un túnel de puerto la máquina local (host) y el clúster de Kubernetes | CODESPACE
+kubectl port-forward service/aynara-nolazco-14-service 8081:30002
+
+# -----------------------------------------------------------------------------------------
+# Consultar INTERNAL-IP del nodo de Kubernetes | KILLERCODA
+kubectl get nodes -o wide
+
+# probar el proyecto dentro del clúster con curl | KILLERCODA
+curl http://172.30.1.2:30002
+
+# crear un túnel de puerto la máquina local (host) y el clúster de Kubernetes | KILLERCODA
+kubectl port-forward service/aynara-nolazco-14-service 30002:30002
+
+# validar dependencia de credenciales
+# 1. kubectl delete secret aynara-nolazco-14-secret -n aynara-nolazco-14-namespace
+# 2. kubectl delete deployment aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace
+# 3. kubectl apply -f aynara-nolazco-14-secret.yml
+# 4. kubectl apply -f aynara-nolazco-14-deployment.yml
+# 5. kubectl logs deployment/aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace
