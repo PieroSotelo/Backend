@@ -1,0 +1,7 @@
+# kubectl create namespace luis-torres-24-namespace (COMANDO)
+# kubectl apply -f luis-torres-24-namespace.yml (yml)
+# kubectl delete -f luis-torres-24-namespace.yml (yml)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: luis-torres-24-namespace

@@ -1,0 +1,12 @@
+# kubectl apply -f luis-torres-24-configmap.yml
+# kubectl delete -f luis-torres-24-configmap.yml
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: luis-torres-24-configmap
+  namespace: luis-torres-24-namespace
+data:
+  MONGO_DATABASE: losqueensagro_db
+  MONGO_URI: mongodb://admin:mongo12345@localhost:27017/?authSource=admin
+  SERVER_PORT: "8081"
