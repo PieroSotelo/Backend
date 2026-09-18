@@ -3,7 +3,7 @@ package pe.edu.vallegrande.losQueensAgro.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import pe.edu.vallegrande.losQueensAgro.model.Product;
-import pe.edu.vallegrande.losQueensAgro.repository.ProductRepository;
+import pe.edu.vallegrande.losQueensAgro.repository.mongo.ProductRepository;
 import pe.edu.vallegrande.losQueensAgro.service.ProductService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;

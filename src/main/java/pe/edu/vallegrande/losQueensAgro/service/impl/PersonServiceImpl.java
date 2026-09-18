@@ -4,7 +4,7 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import pe.edu.vallegrande.losQueensAgro.model.Person;
-import pe.edu.vallegrande.losQueensAgro.repository.PersonRepository;
+import pe.edu.vallegrande.losQueensAgro.repository.mongo.PersonRepository;
 import pe.edu.vallegrande.losQueensAgro.service.PersonService;
 
 import java.time.LocalDateTime;

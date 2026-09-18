@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import pe.edu.vallegrande.losQueensAgro.model.Supplier;
-import pe.edu.vallegrande.losQueensAgro.repository.SupplierRepository;
+import pe.edu.vallegrande.losQueensAgro.repository.mongo.SupplierRepository;
 import pe.edu.vallegrande.losQueensAgro.service.SupplierService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
