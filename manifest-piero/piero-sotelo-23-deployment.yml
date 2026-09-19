@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: piero-sotelo-23-container
-        image: pierosotelo/s5-springwebflux-mongodb:latest   # Reemplaza con tu imagen Docker Hub
+        image: pierosotelo/springboot-sqlserver:3.6
         imagePullPolicy: Always        # IfNotPresent | Always Evitar traer siempre la última versión si hay una actual
         envFrom:
         - secretRef:
