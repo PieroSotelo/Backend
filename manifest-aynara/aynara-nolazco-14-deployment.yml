@@ -19,8 +19,19 @@ spec:
       - name: aynara-nolazco-14-container
         image: aynaranolazco/s5-springwebflux-mongodb:latest
         imagePullPolicy: Always
-        envFrom:
-        - secretRef:
-            name: aynara-nolazco-14-secret
-        #- configMapRef:
-        #    name: aynara-nolazco-14-configmap
+        env:
+        - name: MONGO_DATABASE
+          valueFrom:
+            secretKeyRef:
+              name: aynara-nolazco-14-secret
+              key: MONGO_DATABASE
+        - name: MONGO_URI
+          valueFrom:
+            secretKeyRef:
+              name: aynara-nolazco-14-secret
+              key: MONGO_URI
+        - name: SERVER_PORT
+          valueFrom:
+            secretKeyRef:
+              name: aynara-nolazco-14-secret
+              key: SERVER_PORT

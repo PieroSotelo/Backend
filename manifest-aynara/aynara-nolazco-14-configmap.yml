@@ -8,5 +8,4 @@ metadata:
   namespace: aynara-nolazco-14-namespace
 data:
   MONGO_DATABASE: losqueensagro_db
-  MONGO_URI: mongodb+srv://aynaranolazco_db_user:BW%40nnwCUX%218BUwT@cluster0.kuk6shb.mongodb.net/?appName=Cluster0
   SERVER_PORT: "8081"
