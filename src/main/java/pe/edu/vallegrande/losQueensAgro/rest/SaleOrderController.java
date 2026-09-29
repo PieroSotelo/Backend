@@ -1,5 +1,6 @@
 package pe.edu.vallegrande.losQueensAgro.rest;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -37,13 +38,13 @@ public class SaleOrderController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Mono<SaleOrder> create(@RequestBody SaleOrderTransactionRequest request) {
+    public Mono<SaleOrder> create(@Valid @RequestBody SaleOrderTransactionRequest request) {
         return saleOrderService.createTransaction(request);
     }
 
     @PutMapping("/{id}")
     public Mono<ResponseEntity<SaleOrder>> update(@PathVariable Integer id,
-                                                   @RequestBody SaleOrder saleOrder) {
+                                                   @Valid @RequestBody SaleOrder saleOrder) {
         return saleOrderService.update(id, saleOrder)
                 .map(ResponseEntity::ok)
                 .defaultIfEmpty(ResponseEntity.notFound().build());
