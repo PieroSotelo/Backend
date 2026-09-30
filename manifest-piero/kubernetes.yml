@@ -10,6 +10,9 @@ minikube status
 # iniciar clúster kubernetes
 minikube start
 
+#Otra forma de inicializar
+minikube start --driver=docker --addons=false     
+
 # ingresar a la carpeta de los manifiestos de kubernetes (manifest)
 cd manifest-piero
 

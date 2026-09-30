@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.edu.vallegrande.losQueensAgro.model.OrderDetails;
 import pe.edu.vallegrande.losQueensAgro.model.Product;
 import pe.edu.vallegrande.losQueensAgro.model.SaleOrder;
+import pe.edu.vallegrande.losQueensAgro.repository.mongo.PersonRepository;
 import pe.edu.vallegrande.losQueensAgro.repository.mongo.ProductRepository;
 import pe.edu.vallegrande.losQueensAgro.repository.sql.SaleOrderRepository;
 import pe.edu.vallegrande.losQueensAgro.repository.sql.OrderDetailsRepository;
@@ -26,9 +27,13 @@ public class SaleOrderServiceImpl implements SaleOrderService {
 
     private final SaleOrderRepository saleOrderRepository;
     private final OrderDetailsRepository orderDetailsRepository;
+    private final PersonRepository personRepository;
     private final ProductRepository productRepository;
 
     @Override
+    @Transactional
+
+
     public Flux<SaleOrder> findAll() {
         return saleOrderRepository.findAll()
             .flatMap(this::attachDetails);
@@ -74,11 +79,12 @@ public class SaleOrderServiceImpl implements SaleOrderService {
             saleOrder.setStatus(ACTIVE);
         }
 
-        return Flux.fromIterable(request.getItems() == null
+        return validatePerson(request.getPersonId())
+            .then(Mono.defer(() -> Flux.fromIterable(request.getItems() == null
                 ? java.util.List.<SaleOrderTransactionRequest.ItemRequest>of() : request.getItems())
-            .concatMap(this::buildOrderDetails)
-            .collectList()
-            .flatMap(details -> {
+              .concatMap(this::buildOrderDetails)
+              .collectList()
+              .flatMap(details -> {
                 BigDecimal total = details.stream()
                     .map(OrderDetails::getSubTotal)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -89,10 +95,10 @@ public class SaleOrderServiceImpl implements SaleOrderService {
                         .flatMap(orderDetailsRepository::save)
                         .collectList()
                         .map(items -> {
-                        savedSaleOrder.setItems(items);
-                        return savedSaleOrder;
+                            savedSaleOrder.setItems(items);
+                            return savedSaleOrder;
                         }));
-            });
+              })));
     }
 
         private Mono<OrderDetails> buildOrderDetails(SaleOrderTransactionRequest.ItemRequest item) {
@@ -115,6 +121,15 @@ public class SaleOrderServiceImpl implements SaleOrderService {
                     });
         }
 
+        private Mono<Void> validatePerson(String personId) {
+            if (personId == null) {
+                return Mono.error(new IllegalArgumentException("El ID de la persona es obligatorio"));
+            }
+            return personRepository.findById(personId)
+                    .switchIfEmpty(Mono.error(new IllegalArgumentException(
+                        "Persona no encontrada: " + personId)))
+                    .then();
+        }
         private void validateQuantity(SaleOrderTransactionRequest.ItemRequest item) {
             if (item.getQuantity() == null || item.getQuantity().signum() <= 0
                     || item.getQuantity().stripTrailingZeros().scale() > 0) {
