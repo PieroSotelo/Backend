@@ -3,6 +3,8 @@ package pe.edu.vallegrande.losQueensAgro.service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import pe.edu.vallegrande.losQueensAgro.model.StockMovement;
+import pe.edu.vallegrande.losQueensAgro.repository.mongo.PersonRepository;
+import pe.edu.vallegrande.losQueensAgro.repository.mongo.ProductRepository;
 import pe.edu.vallegrande.losQueensAgro.repository.sql.StockMovementRepository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -14,6 +16,12 @@ public class StockMovementService {
 
     @Autowired
     private StockMovementRepository repository;
+
+    @Autowired
+    private PersonRepository personRepository;
+
+    @Autowired
+    private ProductRepository productRepository;
 
     public Flux<StockMovement> findAll() {
         return repository.findAll();
@@ -27,7 +35,18 @@ public class StockMovementService {
         if (stockMovement.getMovementDate() == null) {
             stockMovement.setMovementDate(LocalDateTime.now());
         }
-        return repository.save(stockMovement);
+        return Mono.zip(
+                        personRepository.existsById(stockMovement.getPersonId()),
+                        productRepository.existsById(stockMovement.getProductId()))
+                .flatMap(exists -> {
+                    if (!exists.getT1()) {
+                        return Mono.error(new IllegalArgumentException("Persona no encontrada: " + stockMovement.getPersonId()));
+                    }
+                    if (!exists.getT2()) {
+                        return Mono.error(new IllegalArgumentException("Producto no encontrado: " + stockMovement.getProductId()));
+                    }
+                    return repository.save(stockMovement);
+                });
     }
 
     public Mono<StockMovement> update(Integer id, StockMovement stockMovement) {
