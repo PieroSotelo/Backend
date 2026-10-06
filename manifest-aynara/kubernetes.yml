@@ -12,6 +12,9 @@ minikube status
 # 2) iniciar Minikube si está detenido
 minikube start
 
+# SQL Server debe estar ejecutándose en el host y aceptar conexiones en el puerto 1433.
+# El Secret usa host.minikube.internal para llegar al host desde Minikube.
+
 # 3) entrar a la carpeta de manifiestos
 cd manifest-aynara
 
@@ -26,6 +29,8 @@ kubectl apply -f aynara-nolazco-14-configmap.yml
 
 # 7) crear deployment
 kubectl apply -f aynara-nolazco-14-deployment.yml
+kubectl rollout restart deployment/aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace
+kubectl rollout status deployment/aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace
 
 # 8) crear service
 kubectl apply -f aynara-nolazco-14-service.yml
@@ -57,6 +62,8 @@ kubectl apply -f manifest-aynara/aynara-nolazco-14-namespace.yml
 kubectl apply -f manifest-aynara/aynara-nolazco-14-secret.yml
 kubectl apply -f manifest-aynara/aynara-nolazco-14-configmap.yml
 kubectl apply -f manifest-aynara/aynara-nolazco-14-deployment.yml
+kubectl rollout restart deployment/aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace
+kubectl rollout status deployment/aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace
 kubectl apply -f manifest-aynara/aynara-nolazco-14-service.yml
 kubectl get all,secrets,configmaps -n aynara-nolazco-14-namespace
 #ACCESO A SWAGGER
