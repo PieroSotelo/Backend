@@ -24,8 +24,8 @@ jobs:
             - name: Log in to Docker Hub
               uses: docker/login-action@v3
               with:
-                username: ${{ secrets.DOCKER_USERNAME_PIERO }}
-                password: ${{ secrets.DOCKER_TOKEN_PIERO }}
+                username: ${{ secrets.DOCKERHUB_USERNAME_PIERO }}
+                password: ${{ secrets.DOCKERHUB_TOKEN_PIERO }}
             
             #3. Build y Push con tags latest y SHA
             - name: Build and Push Docker Image to Docker Hub
@@ -35,5 +35,5 @@ jobs:
                 file: ./dockerfile-piero/Dockerfile # Dockerfile en la carpeta dockerfile-piero
                 push: true
                 tags: |
-                  ${{ secrets.DOCKER_USERNAME_PIERO }}/s11-spring-webflux:latest
-                  ${{ secrets.DOCKER_USERNAME_PIERO }}/s11-spring-webflux:${{github.sha}}
+                  ${{ secrets.DOCKERHUB_USERNAME_PIERO }}/s11-spring-webflux:latest
+                  ${{ secrets.DOCKERHUB_USERNAME_PIERO }}/s11-spring-webflux:${{ github.sha }}
