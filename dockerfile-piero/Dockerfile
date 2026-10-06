@@ -18,17 +18,17 @@ ENTRYPOINT ["java", "-jar", "app.jar"]
 #docker push pierosotelo/maven:3.9-amazoncorretto-25-alpine
 
 #Construir una imágen generada meidante una carpeta/Dockerfile
-# docker build -t pierosotelo/springboot-sqlserver:3.0 -f dockerfile-piero/Dockerfile .
+# docker build -t pierosotelo/springboot-sqlserver:4.0 -f dockerfile-piero/Dockerfile .
 
 
 
 
 
 
-# docker build -t pierosotelo/springboot-sqlserver:1.0 .
+# docker build -t pierosotelo/springboot-sqlserver:4.0 .
 
 #mvn clean package -DskipTests
 
 # docker run -d --name springboot-sqlserver -p 8085:8085 pierosotelo/springboot-sqlserver:1.0
 
-# docker push pierosotelo/springboot-sqlserver:1.0
+# docker push pierosotelo/springboot-sqlserver:4.0

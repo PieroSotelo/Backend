@@ -24,10 +24,10 @@ public class Product {
     private String id; //Identificador único del producto
 
     @Field("category_id")
-    private Long categoryId; //Identificador de la categoría a la que pertenece el producto
+    private String categoryId; //Identificador de la categoría a la que pertenece el producto
 
     @Field("supplier_id")
-    private Long supplierId; //Identificador del proveedor del producto
+    private String supplierId; //Identificador del proveedor del producto
 
     @Field("name")
     private String name; //Nombre del producto
