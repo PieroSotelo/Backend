@@ -59,3 +59,23 @@ curl http://172.30.1.2:30001/v1/api/customer
 
 # crear un túnel de puerto la máquina local (host) y el clúster de Kubernetes | KILLERCODA
 kubectl port-forward service/piero-sotelo-23-service 30001:30001
+
+
+
+# Segunda forma de implementar
+minikube start --driver=docker --addons=false
+
+# Entrar a la carpeta
+cd manifest-piero  
+
+#Aplicamos los manifiestos
+kubectl apply -f . 
+
+#Configuramos el namespace
+kubectl config set-context --current --namespace=piero-sotelo-23-namespace   
+
+#Vemos todos los gets
+kubectl get all -n piero-sotelo-23-namespace
+
+# Corremos mediante el tunel el backend
+ kubectl port-forward service/piero-sotelo-23-service 8081:30001 -n piero-sotelo-23-namespace
