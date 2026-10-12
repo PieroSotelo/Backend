@@ -5,7 +5,10 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import pe.edu.vallegrande.losQueensAgro.model.Person;
 import pe.edu.vallegrande.losQueensAgro.repository.mongo.PersonRepository;
+import pe.edu.vallegrande.losQueensAgro.repository.mongo.UbigeoRepository;
 import pe.edu.vallegrande.losQueensAgro.service.PersonService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 
@@ -13,9 +16,11 @@ import java.time.LocalDateTime;
 public class PersonServiceImpl implements PersonService {
 
     private final PersonRepository personRepository;
+    private final UbigeoRepository ubigeoRepository;
 
-    public PersonServiceImpl(PersonRepository personRepository) {
+    public PersonServiceImpl(PersonRepository personRepository, UbigeoRepository ubigeoRepository) {
         this.personRepository = personRepository;
+        this.ubigeoRepository = ubigeoRepository;
     }
 
     @Override
@@ -43,8 +48,12 @@ public class PersonServiceImpl implements PersonService {
         String docNum = safeTrim(person.getDocumentNumber());
         String phone = safeTrim(person.getPhone());
 
-        return validateUniques(email, docNum, phone, null)
+        String ubigeoCode = safeTrim(person.getUbigeoCode());
+
+        return validateUbigeoCode(ubigeoCode)
+                .then(validateUniques(email, docNum, phone, null))
                 .then(Mono.defer(() -> {
+                    person.setUbigeoCode(ubigeoCode);
                     person.setEmail(email);
                     person.setDocumentNumber(docNum);
                     person.setPhone(phone);
@@ -59,12 +68,14 @@ public class PersonServiceImpl implements PersonService {
         String email = safeTrim(person.getEmail());
         String docNum = safeTrim(person.getDocumentNumber());
         String phone = safeTrim(person.getPhone());
+        String ubigeoCode = safeTrim(person.getUbigeoCode());
 
         return personRepository.findById(id)
                 .switchIfEmpty(Mono.error(new RuntimeException("Persona no encontrada con id: " + id)))
-                .flatMap(existente -> validateUniques(email, docNum, phone, id)
+                .flatMap(existente -> validateUbigeoCode(ubigeoCode)
+                        .then(validateUniques(email, docNum, phone, id))
                         .then(Mono.defer(() -> {
-                            existente.setUbigeoCode(safeTrim(person.getUbigeoCode()));
+                            existente.setUbigeoCode(ubigeoCode);
                             existente.setName(safeTrim(person.getName()));
                             existente.setLastName(safeTrim(person.getLastName()));
                             existente.setDocumentType(safeTrim(person.getDocumentType()));
@@ -124,6 +135,18 @@ public class PersonServiceImpl implements PersonService {
                 .flatMap(p -> Mono.error(new RuntimeException("El número de teléfono ya está registrado")));
 
         return Mono.when(emailCheck, docCheck, phoneCheck);
+    }
+
+    private Mono<Void> validateUbigeoCode(String ubigeoCode) {
+        if (ubigeoCode == null || ubigeoCode.isBlank()) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El código de ubigeo es obligatorio"));
+        }
+
+        return ubigeoRepository.findByCode(ubigeoCode)
+                .switchIfEmpty(Mono.error(new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "El código de ubigeo no existe")))
+                .then();
     }
 
     private String normalizeState(String state) {

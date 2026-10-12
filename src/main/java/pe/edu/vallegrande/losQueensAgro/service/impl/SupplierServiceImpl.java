@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import pe.edu.vallegrande.losQueensAgro.model.Supplier;
 import pe.edu.vallegrande.losQueensAgro.repository.mongo.SupplierRepository;
+import pe.edu.vallegrande.losQueensAgro.repository.mongo.UbigeoRepository;
 import pe.edu.vallegrande.losQueensAgro.service.SupplierService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -17,6 +18,7 @@ import java.time.LocalDateTime;
 public class SupplierServiceImpl implements SupplierService {
 
     private final SupplierRepository supplierRepository;
+    private final UbigeoRepository ubigeoRepository;
 
     private static final String ACTIVE = "A";
     private static final String INACTIVE = "I";
@@ -39,8 +41,12 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public Mono<Supplier> create(Supplier supplier) {
-        return validateDuplicatesForCreate(supplier)
+        String ubigeoCode = safeTrim(supplier.getUbigeoCode());
+
+        return validateUbigeoCode(ubigeoCode)
+                .then(validateDuplicatesForCreate(supplier))
                 .then(Mono.defer(() -> {
+                    supplier.setUbigeoCode(ubigeoCode);
                     supplier.setState(ACTIVE);
                     supplier.setCreatedDate(LocalDateTime.now());
                     return supplierRepository.save(supplier);
@@ -49,13 +55,16 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public Mono<Supplier> update(String id, Supplier supplier) {
+        String ubigeoCode = safeTrim(supplier.getUbigeoCode());
+
         return findById(id)
-                .flatMap(existing -> validateDuplicatesForUpdate(id, supplier)
+                .flatMap(existing -> validateUbigeoCode(ubigeoCode)
+                        .then(validateDuplicatesForUpdate(id, supplier))
                         .then(Mono.defer(() -> {
                             existing.setCommercialName(supplier.getCommercialName());
                             existing.setPhone(supplier.getPhone());
                             existing.setEmail(supplier.getEmail());
-                            existing.setUbigeoCode(supplier.getUbigeoCode());
+                            existing.setUbigeoCode(ubigeoCode);
                             existing.setRuc(supplier.getRuc());
                             existing.setAddress(supplier.getAddress());
                             existing.setUpdateDate(LocalDateTime.now());
@@ -112,5 +121,21 @@ public class SupplierServiceImpl implements SupplierService {
             }
             return Mono.empty();
         });
+    }
+
+    private Mono<Void> validateUbigeoCode(String ubigeoCode) {
+        if (ubigeoCode == null || ubigeoCode.isBlank()) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El código de ubigeo es obligatorio"));
+        }
+
+        return ubigeoRepository.findByCode(ubigeoCode)
+                .switchIfEmpty(Mono.error(new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "El código de ubigeo no existe")))
+                .then();
+    }
+
+    private String safeTrim(String value) {
+        return value == null ? null : value.trim();
     }
 }
