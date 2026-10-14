@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: piero-sotelo-23-container
-        image: pierosotelo/springboot-sqlserver:4.1
+        image: pierosotelo/springboot-sqlserver:4.3
         imagePullPolicy: Always        # IfNotPresent | Always Evitar traer siempre la última versión si hay una actual
         envFrom:
         - secretRef:

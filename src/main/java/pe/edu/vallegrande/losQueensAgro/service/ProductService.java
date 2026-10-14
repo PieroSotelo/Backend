@@ -1,6 +1,7 @@
 package pe.edu.vallegrande.losQueensAgro.service;
 
 import pe.edu.vallegrande.losQueensAgro.model.Product;
+import org.springframework.http.codec.multipart.FilePart;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -13,5 +14,7 @@ public interface ProductService {
     Mono<Product> update(String id, Product product); //Actualiza un producto existente
     Mono<Product> delete(String id); //Elimina un producto por su ID
     Mono<Product> restore(String id); //Restaura un producto eliminado por su ID
+    Mono<Integer> importFromCsv(FilePart file); //Importa productos desde un archivo CSV
+    Mono<String> exportToCsv(); //Exporta los productos almacenados a CSV
     
 }

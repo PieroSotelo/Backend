@@ -4,6 +4,10 @@ package pe.edu.vallegrande.losQueensAgro.rest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.web.bind.annotation.*;
 import pe.edu.vallegrande.losQueensAgro.model.Product;
 import pe.edu.vallegrande.losQueensAgro.service.ProductService;
@@ -58,5 +62,22 @@ public class ProductController {
     @PatchMapping("/{id}/restore")
     public Mono<Product> restore(@PathVariable String id) {
         return productService.restore(id);
+    }
+
+    //POST /api/products/import - Importar un archivo CSV hacia MongoDB
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Mono<ResponseEntity<String>> importFromCsv(@RequestPart("file") FilePart file) {
+        return productService.importFromCsv(file)
+                .map(count -> ResponseEntity.ok("Se importaron " + count + " productos en MongoDB"));
+    }
+
+    //GET /api/products/export - Descargar los productos de MongoDB como CSV
+    @GetMapping(value = "/export", produces = "text/csv")
+    public Mono<ResponseEntity<String>> exportToCsv() {
+        return productService.exportToCsv()
+                .map(csv -> ResponseEntity.ok()
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=products.csv")
+                        .contentType(MediaType.parseMediaType("text/csv"))
+                        .body(csv));
     }
 }

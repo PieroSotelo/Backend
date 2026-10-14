@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.MediaType;
+import org.springframework.http.codec.multipart.FilePart;
 import pe.edu.vallegrande.losQueensAgro.model.Category;
 import pe.edu.vallegrande.losQueensAgro.service.CategoryService;
 import reactor.core.publisher.Flux;
@@ -50,5 +52,11 @@ public class CategoryController {
     @PatchMapping("/{id}/restore")
     public Mono<Category> restore(@PathVariable String id) {
         return categoryService.restore(id);
+    }
+
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Mono<String> importFromCsv(@RequestPart("file") FilePart file) {
+        return categoryService.importFromCsv(file)
+                .map(count -> "Se importaron " + count + " categorías en MongoDB");
     }
 }

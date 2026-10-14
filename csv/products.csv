@@ -1,0 +1,6 @@
+category_id,supplier_id,name,description,media_unit,unit_price,quantity,expiration_date,state
+cat-agro-001,6acff569d40f4c2d5bedcc89,Urea granulada,Fertilizante nitrogenado para cultivos,KG,4.50,100,2027-12-31T23:59:59,A
+cat-agro-001,6acff569d40f4c2d5bedcc89,Fertilizante foliar,Fertilizante foliar para crecimiento de plantas,L,28.90,40,2027-10-31T23:59:59,A
+cat-agro-002,6acff569d40f4c2d5bedcc89,Herbicida agricola,Herbicida para control de malezas,L,35.00,30,2028-06-30T23:59:59,A
+cat-agro-002,6acff569d40f4c2d5bedcc89,Insecticida agricola,Insecticida para control de plagas,L,42.50,25,2028-03-31T23:59:59,A
+cat-agro-003,6acff569d40f4c2d5bedcc89,Fungicida agricola,Fungicida preventivo para cultivos,KG,55.90,20,2028-01-31T23:59:59,A
