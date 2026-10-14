@@ -8,7 +8,9 @@ public interface UbigeoService {
     Flux<Ubigeo> findAll();
     Mono<Ubigeo> findById(String id);
     Mono<Ubigeo> findByCode(String code);
-    Flux<Ubigeo> findByRegion(String region);
-    Flux<Ubigeo> findByRegionAndProvince(String region, String province);
-    Flux<Ubigeo> findByRegionAndProvinceAndDistrict(String region, String province, String district);
+    Mono<Ubigeo> create(Ubigeo ubigeo);
+    Mono<Ubigeo> update(String id, Ubigeo ubigeo);
+    Mono<Ubigeo> delete(String id);
+    Mono<Ubigeo> restore(String id);
+    Flux<Ubigeo> findByState(String state);
 }

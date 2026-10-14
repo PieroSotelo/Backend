@@ -7,7 +7,7 @@ import reactor.core.publisher.Mono;
 
 public interface UbigeoRepository extends ReactiveMongoRepository<Ubigeo, String> {
     Mono<Ubigeo> findByCode(String code);
-    Flux<Ubigeo> findByRegion(String region);
-    Flux<Ubigeo> findByRegionAndProvince(String region, String province);
-    Flux<Ubigeo> findByRegionAndProvinceAndDistrict(String region, String province, String district);
+    Mono<Boolean> existsByCode(String code);
+    Mono<Boolean> existsByCodeAndIdNot(String code, String id);
+    Flux<Ubigeo> findByState(String state);
 }

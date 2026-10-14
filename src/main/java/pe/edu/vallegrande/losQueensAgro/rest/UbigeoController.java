@@ -2,17 +2,21 @@ package pe.edu.vallegrande.losQueensAgro.rest;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import pe.edu.vallegrande.losQueensAgro.model.Ubigeo;
-import pe.edu.vallegrande.losQueensAgro.service.PersonService;
-import pe.edu.vallegrande.losQueensAgro.service.SupplierService;
 import pe.edu.vallegrande.losQueensAgro.service.UbigeoService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -25,8 +29,6 @@ import reactor.core.publisher.Mono;
 public class UbigeoController {
 
     private final UbigeoService ubigeoService;
-    private final PersonService personService;
-    private final SupplierService supplierService;
 
     @GetMapping
     @Operation(summary = "Get All Ubigeo")
@@ -48,36 +50,35 @@ public class UbigeoController {
                 .switchIfEmpty(notFound("Ubigeo no encontrado"));
     }
 
-    @GetMapping("/region/{region}")
-    @Operation(summary = "Get Ubigeo By Region")
-    public Flux<Ubigeo> findByRegion(@PathVariable String region) {
-        return ubigeoService.findByRegion(region);
+    @GetMapping("/state/{state}")
+    @Operation(summary = "Get Ubigeo By State")
+    public Flux<Ubigeo> findByState(@PathVariable String state) {
+        return ubigeoService.findByState(state);
     }
 
-    @GetMapping("/region/{region}/province/{province}")
-    @Operation(summary = "Get Ubigeo By Region And Province")
-    public Flux<Ubigeo> findByRegionAndProvince(
-            @PathVariable String region,
-            @PathVariable String province) {
-        return ubigeoService.findByRegionAndProvince(region, province);
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Create Ubigeo")
+    public Mono<Ubigeo> create(@Valid @RequestBody Ubigeo ubigeo) {
+        return ubigeoService.create(ubigeo);
     }
 
-    @GetMapping("/person/{personId}")
-    @Operation(summary = "Get Person Ubigeo")
-    public Mono<Ubigeo> findPersonUbigeo(@PathVariable String personId) {
-        return personService.findById(personId)
-                .filter(person -> person.getUbigeoCode() != null && !person.getUbigeoCode().isBlank())
-                .flatMap(person -> ubigeoService.findByCode(person.getUbigeoCode()))
-                .switchIfEmpty(notFound("Persona o ubigeo no encontrado"));
+    @PutMapping("/{id}")
+    @Operation(summary = "Update Ubigeo")
+    public Mono<Ubigeo> update(@PathVariable String id, @Valid @RequestBody Ubigeo ubigeo) {
+        return ubigeoService.update(id, ubigeo);
     }
 
-    @GetMapping("/supplier/{supplierId}")
-    @Operation(summary = "Get Supplier Ubigeo")
-    public Mono<Ubigeo> findSupplierUbigeo(@PathVariable String supplierId) {
-        return supplierService.findById(supplierId)
-                .filter(supplier -> supplier.getUbigeoCode() != null && !supplier.getUbigeoCode().isBlank())
-                .flatMap(supplier -> ubigeoService.findByCode(supplier.getUbigeoCode()))
-                .switchIfEmpty(notFound("Proveedor o ubigeo no encontrado"));
+    @PatchMapping("/{id}/delete")
+    @Operation(summary = "Logical Delete Ubigeo")
+    public Mono<Ubigeo> delete(@PathVariable String id) {
+        return ubigeoService.delete(id);
+    }
+
+    @PatchMapping("/{id}/restore")
+    @Operation(summary = "Logical Restore Ubigeo")
+    public Mono<Ubigeo> restore(@PathVariable String id) {
+        return ubigeoService.restore(id);
     }
 
     private <T> Mono<T> notFound(String message) {
