@@ -3,6 +3,7 @@ FROM aynaranolazco/maven:3.9-amazoncorretto-25-alpine AS builder
 WORKDIR /app
 COPY pom.xml .
 COPY src ./src
+COPY csv ./csv
 RUN mvn clean package -DskipTests
 
 # Stage 2: Run with Java

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Reporte de personas</title>
+</head>
+<body>
+    <h1>Los Queens Agro - Reporte de Personas</h1>
+    <p>Generado: {{generatedAt}}</p>
+    <table border="1" cellpadding="5" cellspacing="0" width="100%">
+        <tr bgcolor="#0F3D2E">
+            <th><font color="#FFFFFF">Nombre</font></th>
+            <th><font color="#FFFFFF">Apellido</font></th>
+            <th><font color="#FFFFFF">Tipo documento</font></th>
+            <th><font color="#FFFFFF">N. documento</font></th>
+            <th><font color="#FFFFFF">Teléfono</font></th>
+            <th><font color="#FFFFFF">Correo</font></th>
+            <th><font color="#FFFFFF">Rol</font></th>
+            <th><font color="#FFFFFF">Ubigeo</font></th>
+            <th><font color="#FFFFFF">Dirección</font></th>
+            <th><font color="#FFFFFF">Estado</font></th>
+        </tr>
+        {{rows}}
+    </table>
+</body>
+</html>

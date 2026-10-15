@@ -1,0 +1,11 @@
+ubigeoCode,name,lastName,documentType,documentNumber,phone,email,role,street,state
+150101,Ana,Garcia,DNI,70000001,900000001,ana.garcia@example.pe,CLIENTE,Av. Lima 101,A
+150101,Luis,Rojas,DNI,70000002,900000002,luis.rojas@example.pe,CLIENTE,Av. Lima 102,A
+150101,Carmen,Torres,DNI,70000003,900000003,carmen.torres@example.pe,CLIENTE,Av. Lima 103,A
+150101,Jose,Flores,DNI,70000004,900000004,jose.flores@example.pe,CLIENTE,Av. Lima 104,A
+150101,Elena,Vargas,DNI,70000005,900000005,elena.vargas@example.pe,CLIENTE,Av. Lima 105,A
+150101,Pedro,Castro,DNI,70000006,900000006,pedro.castro@example.pe,CLIENTE,Av. Lima 106,A
+150101,Lucia,Mendoza,DNI,70000007,900000007,lucia.mendoza@example.pe,CLIENTE,Av. Lima 107,A
+150101,Mario,Quispe,DNI,70000008,900000008,mario.quispe@example.pe,CLIENTE,Av. Lima 108,A
+150101,Julia,Huaman,DNI,70000009,900000009,julia.huaman@example.pe,CLIENTE,Av. Lima 109,A
+150101,Raul,Salas,DNI,70000010,900000010,raul.salas@example.pe,CLIENTE,Av. Lima 110,A

@@ -12,4 +12,7 @@ public interface PersonService {
     Mono<Person> update(String id, Person person);
     Mono<Person> delete(String id);
     Mono<Person> restore(String id);
+    Mono<Integer> importBundledCsv();
+    Mono<byte[]> exportExcel();
+    Mono<byte[]> exportPdf();
 }

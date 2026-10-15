@@ -3,7 +3,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pe.edu.vallegrande.losQueensAgro.model.Person;
@@ -69,4 +72,35 @@ public class PersonController {
         return personService.restore(id);
     }
 
+    @PostMapping("/import")
+    @Operation(summary = "Importar las personas del CSV incluido en el servidor")
+    public Mono<ResponseEntity<String>> importBundledFile() {
+        return personService.importBundledCsv()
+                .map(count -> ResponseEntity.ok("Se importaron " + count + " personas"));
+    }
+
+    @GetMapping("/export/excel")
+    @Operation(summary = "Exportar personas a Excel")
+    public Mono<ResponseEntity<byte[]>> exportExcel() {
+        return personService.exportExcel()
+                .map(bytes -> attachment(
+                        bytes,
+                        "personas.xlsx",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+    }
+
+    @GetMapping("/export/pdf")
+    @Operation(summary = "Exportar personas a PDF")
+    public Mono<ResponseEntity<byte[]>> exportPdf() {
+        return personService.exportPdf()
+                .map(bytes -> attachment(bytes, "personas.pdf", MediaType.APPLICATION_PDF_VALUE));
+    }
+
+    private ResponseEntity<byte[]> attachment(byte[] bytes, String filename, String contentType) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType(contentType));
+        headers.setContentDisposition(ContentDisposition.attachment().filename(filename).build());
+        headers.setContentLength(bytes.length);
+        return ResponseEntity.ok().headers(headers).body(bytes);
+    }
 }
