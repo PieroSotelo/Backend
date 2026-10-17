@@ -1,10 +1,6 @@
 package pe.edu.vallegrande.losQueensAgro.service.impl;
 
-import com.lowagie.text.Document;
-import com.lowagie.text.Element;
-import com.lowagie.text.PageSize;
-import com.lowagie.text.html.simpleparser.HTMLWorker;
-import com.lowagie.text.pdf.PdfWriter;
+import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -40,6 +36,7 @@ import java.util.Locale;
 public class PersonServiceImpl implements PersonService {
 
     private static final int MIN_IMPORT_RECORDS = 10;
+    private static final List<String> VALID_ROLES = List.of("ADMI", "VEN", "ALM", "CLI");
     private static final List<String> IMPORT_HEADERS = List.of(
             "ubigeoCode", "name", "lastName", "documentType", "documentNumber",
             "phone", "email", "role", "street", "state");
@@ -232,30 +229,52 @@ public class PersonServiceImpl implements PersonService {
         return personRepository.findAll()
                 .collectList()
                 .flatMap(people -> Mono.fromCallable(() -> {
-                    String template = new ClassPathResource("template/person.html")
-                            .getContentAsString(StandardCharsets.UTF_8);
-                    String rows = people.stream().map(this::personToHtmlRow)
-                            .reduce("", String::concat);
-                    String html = template
-                            .replace("{{generatedAt}}", escapeHtml(LocalDateTime.now().format(
-                                    DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"))))
-                            .replace("{{rows}}", rows);
-
                     try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                        Document document = new Document(PageSize.A4.rotate(), 24, 24, 30, 30);
-                        PdfWriter.getInstance(document, output);
-                        document.open();
-                        List<Element> elements = HTMLWorker.parseToList(new StringReader(html), null);
-                        for (Element element : elements) {
-                            document.add(element);
-                        }
-                        document.close();
+                        String html = buildPersonReportHtml(people);
+                        new PdfRendererBuilder()
+                                .useFastMode()
+                                .withHtmlContent(html, null)
+                                .toStream(output)
+                                .run();
                         return output.toByteArray();
                     } catch (Exception exception) {
-                        log.error("No se pudo generar el PDF de personas desde la plantilla HTML", exception);
+                        log.error("No se pudo generar el PDF de personas", exception);
                         throw exception;
                     }
                 }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic()));
+    }
+
+    private String buildPersonReportHtml(List<Person> people) throws IOException {
+        String template = new ClassPathResource("template/person.html")
+                .getContentAsString(StandardCharsets.UTF_8);
+        StringBuilder rows = new StringBuilder();
+        for (Person person : people) {
+            rows.append("<tr>")
+                    .append("<td>").append(escapeHtml(text(person.getName()))).append("</td>")
+                    .append("<td>").append(escapeHtml(text(person.getLastName()))).append("</td>")
+                    .append("<td>").append(escapeHtml(text(person.getDocumentType()))).append(" ")
+                    .append(escapeHtml(text(person.getDocumentNumber()))).append("</td>")
+                    .append("<td>").append(escapeHtml(text(person.getRole()))).append("</td>")
+                    .append("<td class=\"")
+                    .append("I".equalsIgnoreCase(person.getState()) ? "estado-inactivo" : "estado-activo")
+                    .append("\">")
+                    .append("I".equalsIgnoreCase(person.getState()) ? "INACTIVO" : "ACTIVO")
+                    .append("</td>")
+                    .append("</tr>");
+        }
+        return template
+                .replace("{{generatedAt}}", escapeHtml(LocalDateTime.now().format(
+                        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))))
+                .replace("{{total}}", Integer.toString(people.size()))
+                .replace("{{rows}}", rows.toString());
+    }
+
+    private String escapeHtml(String value) {
+        return text(value).replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 
     private List<Person> parseCsv(byte[] bytes) throws Exception {
@@ -284,10 +303,13 @@ public class PersonServiceImpl implements PersonService {
             for (var record : parser) {
                 List<String> values = IMPORT_HEADERS.stream().map(record::get).toList();
                 String state = values.get(9).isBlank() ? "A" : values.get(9).trim().toUpperCase(Locale.ROOT);
+                String role = values.get(7).trim().toUpperCase(Locale.ROOT);
                 if (values.get(0).isBlank() || values.get(1).isBlank() || values.get(2).isBlank()
                         || values.get(3).isBlank() || values.get(4).isBlank()
+                        || !VALID_ROLES.contains(role)
                         || (!state.equals("A") && !state.equals("I"))) {
-                    throw badRequest("Datos inválidos en la fila " + (record.getRecordNumber() + 1));
+                    throw badRequest("Datos inválidos en la fila " + (record.getRecordNumber() + 1)
+                            + ". El rol debe ser ADMI, VEN, ALM o CLI y el estado A o I");
                 }
                 people.add(Person.builder()
                         .ubigeoCode(values.get(0).trim())
@@ -297,7 +319,7 @@ public class PersonServiceImpl implements PersonService {
                         .documentNumber(values.get(4).trim())
                         .phone(emptyToNull(values.get(5)))
                         .email(emptyToNull(values.get(6)))
-                        .role(emptyToNull(values.get(7)))
+                        .role(role)
                         .street(emptyToNull(values.get(8)))
                         .state(state)
                         .build());
@@ -307,30 +329,6 @@ public class PersonServiceImpl implements PersonService {
             }
             return people;
         }
-    }
-
-    private String personToHtmlRow(Person person) {
-        String[] values = {
-                person.getName(), person.getLastName(), person.getDocumentType(),
-                person.getDocumentNumber(), person.getPhone(), person.getEmail(), person.getRole(),
-                person.getUbigeoCode(), person.getStreet(), person.getState()
-        };
-        StringBuilder row = new StringBuilder("<tr>");
-        for (String value : values) {
-            row.append("<td>").append(escapeHtml(value)).append("</td>");
-        }
-        return row.append("</tr>").toString();
-    }
-
-    private String escapeHtml(String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
     }
 
     private String text(String value) {

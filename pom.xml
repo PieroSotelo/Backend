@@ -90,7 +90,13 @@
 			<artifactId>commons-io</artifactId>
 			<version>2.18.0</version>
 		</dependency>
-		<!-- OpenPDF: generación de PDF (fork de iText libre) -->
+		<!-- Renderizado de plantillas HTML/CSS a PDF -->
+		<dependency>
+			<groupId>com.openhtmltopdf</groupId>
+			<artifactId>openhtmltopdf-pdfbox</artifactId>
+			<version>1.0.10</version>
+		</dependency>
+		<!-- OpenPDF sigue siendo usado por la exportación de proveedores -->
 		<dependency>
 			<groupId>com.github.librepdf</groupId>
 			<artifactId>openpdf</artifactId>

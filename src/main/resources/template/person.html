@@ -1,26 +1,119 @@
 <!DOCTYPE html>
-<html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="es">
 <head>
-    <meta charset="UTF-8">
-    <title>Reporte de personas</title>
+    <meta charset="UTF-8" />
+    <style type="text/css">
+        @page {
+            size: A4 portrait;
+            margin: 25px;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 10px;
+            color: #333333;
+        }
+
+        .header {
+            border-bottom: 3px solid #1976D2;
+            padding-bottom: 8px;
+            margin-bottom: 14px;
+        }
+
+        .title {
+            font-size: 19px;
+            font-weight: bold;
+            color: #1976D2;
+        }
+
+        .subtitle {
+            font-size: 10px;
+            color: #777777;
+            margin-top: 5px;
+        }
+
+        .info {
+            margin-bottom: 14px;
+        }
+
+        .info p {
+            margin: 3px 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        thead {
+            display: table-header-group;
+            background-color: #1976D2;
+            color: #FFFFFF;
+        }
+
+        th {
+            padding: 6px;
+            text-align: left;
+            font-size: 9px;
+        }
+
+        td {
+            padding: 5px 6px;
+            border-bottom: 1px solid #DDDDDD;
+            word-wrap: break-word;
+        }
+
+        tbody tr:nth-child(even) {
+            background-color: #F7F9FC;
+        }
+
+        .estado-activo {
+            color: #2E7D32;
+            font-weight: bold;
+        }
+
+        .estado-inactivo {
+            color: #D32F2F;
+            font-weight: bold;
+        }
+
+        .footer {
+            margin-top: 18px;
+            border-top: 1px solid #CCCCCC;
+            padding-top: 6px;
+            text-align: center;
+            font-size: 8px;
+            color: #888888;
+        }
+    </style>
 </head>
 <body>
-    <h1>Los Queens Agro - Reporte de Personas</h1>
-    <p>Generado: {{generatedAt}}</p>
-    <table border="1" cellpadding="5" cellspacing="0" width="100%">
-        <tr bgcolor="#0F3D2E">
-            <th><font color="#FFFFFF">Nombre</font></th>
-            <th><font color="#FFFFFF">Apellido</font></th>
-            <th><font color="#FFFFFF">Tipo documento</font></th>
-            <th><font color="#FFFFFF">N. documento</font></th>
-            <th><font color="#FFFFFF">Teléfono</font></th>
-            <th><font color="#FFFFFF">Correo</font></th>
-            <th><font color="#FFFFFF">Rol</font></th>
-            <th><font color="#FFFFFF">Ubigeo</font></th>
-            <th><font color="#FFFFFF">Dirección</font></th>
-            <th><font color="#FFFFFF">Estado</font></th>
-        </tr>
-        {{rows}}
+    <div class="header">
+        <div class="title">REPORTE DE PERSONAS</div>
+        <div class="subtitle">Sistema de Gestión Los Queens Agro</div>
+    </div>
+
+    <div class="info">
+        <p><strong>Fecha de generación:</strong> {{generatedAt}}</p>
+        <p><strong>Total de personas:</strong> {{total}}</p>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 20%">NOMBRE</th>
+                <th style="width: 25%">APELLIDO</th>
+                <th style="width: 25%">DOCUMENTO</th>
+                <th style="width: 15%">ROL</th>
+                <th style="width: 15%">ESTADO</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{rows}}
+        </tbody>
     </table>
+
+    <div class="footer">Documento generado automáticamente por Spring Boot</div>
 </body>
 </html>
