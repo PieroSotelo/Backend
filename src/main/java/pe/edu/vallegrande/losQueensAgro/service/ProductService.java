@@ -14,7 +14,10 @@ public interface ProductService {
     Mono<Product> update(String id, Product product); //Actualiza un producto existente
     Mono<Product> delete(String id); //Elimina un producto por su ID
     Mono<Product> restore(String id); //Restaura un producto eliminado por su ID
-    Mono<Integer> importFromCsv(FilePart file); //Importa productos desde un archivo CSV
-    Mono<String> exportToCsv(); //Exporta los productos almacenados a CSV
+    Mono<Integer> importFromCsv(FilePart file); // Importa productos desde un archivo CSV
+    Mono<String> exportToCsv(); // Exporta todos los productos almacenados a CSV
+    Mono<String> exportToCsv(String state); // Exporta productos filtrados por estado
+    Mono<byte[]> exportToExcel(String state); // Exporta productos a Excel
+    Mono<byte[]> exportToPdf(String state); // Exporta productos a PDF
     
 }

@@ -1,7 +1,10 @@
 package pe.edu.vallegrande.losQueensAgro.service.impl;
 
-import lombok.RequiredArgsConstructor;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
+import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import pe.edu.vallegrande.losQueensAgro.model.Product;
@@ -11,22 +14,35 @@ import pe.edu.vallegrande.losQueensAgro.repository.mongo.SupplierRepository;
 import pe.edu.vallegrande.losQueensAgro.service.ProductService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
 @Service
-@RequiredArgsConstructor
 public class ProductServiceImpl implements ProductService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final SupplierRepository supplierRepository;
 
+    public ProductServiceImpl(ProductRepository productRepository,
+                              CategoryRepository categoryRepository,
+                              SupplierRepository supplierRepository) {
+        this.productRepository = productRepository;
+        this.categoryRepository = categoryRepository;
+        this.supplierRepository = supplierRepository;
+    }
+
     private static final String ACTIVE = "A";
     private static final String INACTIVE = "I";
+    private static final int MIN_IMPORT_RECORDS = 10;
     private static final String CSV_HEADER = "category_id,supplier_id,name,description,media_unit,unit_price,quantity,expiration_date,state";
 
     @Override
@@ -117,7 +133,12 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public Mono<String> exportToCsv() {
-        return productRepository.findAll()
+        return exportToCsv("T");
+    }
+
+    @Override
+    public Mono<String> exportToCsv(String state) {
+        return productsForExport(state)
                 .map(this::toCsvRow)
                 .collectList()
                 .map(rows -> {
@@ -126,6 +147,122 @@ public class ProductServiceImpl implements ProductService {
                     lines.addAll(rows);
                     return String.join("\n", lines) + "\n";
                 });
+    }
+
+    @Override
+    public Mono<byte[]> exportToExcel(String state) {
+        return productsForExport(state)
+                .collectList()
+                .flatMap(products -> Mono.fromCallable(() -> buildExcel(products))
+                        .subscribeOn(Schedulers.boundedElastic()));
+    }
+
+    @Override
+    public Mono<byte[]> exportToPdf(String state) {
+        return productsForExport(state)
+                .collectList()
+                .flatMap(products -> Mono.fromCallable(() -> buildPdf(products))
+                        .subscribeOn(Schedulers.boundedElastic()));
+    }
+
+    private Flux<Product> productsForExport(String state) {
+        String normalizedState = normalizeExportState(state);
+        return "T".equals(normalizedState)
+                ? productRepository.findAll()
+                : productRepository.findByState(normalizedState);
+    }
+
+    private String normalizeExportState(String state) {
+        String normalized = state == null ? "T" : state.trim().toUpperCase();
+        if (!"T".equals(normalized) && !ACTIVE.equals(normalized) && !INACTIVE.equals(normalized)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El estado debe ser T (todos), A (activos) o I (inactivos)");
+        }
+        return normalized;
+    }
+
+    private byte[] buildExcel(List<Product> products) throws Exception {
+        try (XSSFWorkbook workbook = new XSSFWorkbook();
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            var sheet = workbook.createSheet("Productos");
+            var header = sheet.createRow(0);
+            String[] columns = CSV_HEADER.split(",");
+            for (int index = 0; index < columns.length; index++) {
+                header.createCell(index).setCellValue(columns[index]);
+            }
+            for (int rowIndex = 0; rowIndex < products.size(); rowIndex++) {
+                Product product = products.get(rowIndex);
+                Row row = sheet.createRow(rowIndex + 1);
+                String[] values = toCsvValues(product);
+                for (int columnIndex = 0; columnIndex < values.length; columnIndex++) {
+                    row.createCell(columnIndex).setCellValue(values[columnIndex]);
+                }
+            }
+            for (int index = 0; index < columns.length; index++) {
+                sheet.autoSizeColumn(index);
+            }
+            workbook.write(output);
+            return output.toByteArray();
+        }
+    }
+
+    private byte[] buildPdf(List<Product> products) throws Exception {
+        try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            String html = buildProductReportHtml(products);
+            new com.openhtmltopdf.pdfboxout.PdfRendererBuilder()
+                    .useFastMode()
+                    .withHtmlContent(html, null)
+                    .toStream(output)
+                    .run();
+            return output.toByteArray();
+        }
+    }
+
+    private String buildProductReportHtml(List<Product> products) throws IOException {
+        String template = new ClassPathResource("template/product.html")
+                .getContentAsString(StandardCharsets.UTF_8);
+        StringBuilder rows = new StringBuilder();
+        for (Product product : products) {
+            boolean inactive = INACTIVE.equalsIgnoreCase(product.getState());
+            rows.append("<tr>")
+                    .append("<td>").append(escapeHtml(value(product.getName()))).append("</td>")
+                    .append("<td>").append(escapeHtml(value(product.getDescription()))).append("</td>")
+                    .append("<td>").append(escapeHtml(value(product.getMediaUnit()))).append("</td>")
+                    .append("<td class=\"numeric\">").append(escapeHtml(value(product.getUnitPrice()))).append("</td>")
+                    .append("<td class=\"numeric\">").append(escapeHtml(value(product.getQuantity()))).append("</td>")
+                    .append("<td>").append(escapeHtml(value(product.getExpirationDate()))).append("</td>")
+                    .append("<td class=\"")
+                    .append(inactive ? "estado-inactivo" : "estado-activo")
+                    .append("\">")
+                    .append(inactive ? "I" : "A")
+                    .append("</td>")
+                    .append("</tr>");
+        }
+        return template
+                .replace("{{generatedAt}}", escapeHtml(LocalDateTime.now().format(
+                        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))))
+                .replace("{{total}}", Integer.toString(products.size()))
+                .replace("{{rows}}", rows.toString());
+    }
+
+    private String escapeHtml(String text) {
+        return value(text).replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
+
+    private String[] toCsvValues(Product product) {
+        return new String[] {
+                value(product.getCategoryId()), value(product.getSupplierId()), value(product.getName()),
+                value(product.getDescription()), value(product.getMediaUnit()), value(product.getUnitPrice()),
+                value(product.getQuantity()), value(product.getExpirationDate()), value(product.getState())
+        };
+    }
+
+    private String value(Object value) {
+        return value == null ? "" : value.toString();
     }
 
     private Mono<Void> validateReferences(Product product) {
@@ -166,13 +303,23 @@ public class ProductServiceImpl implements ProductService {
                     "El encabezado debe ser: " + CSV_HEADER));
         }
 
-        return Flux.fromIterable(lines.subList(1, lines.size()))
+        List<String> productLines = lines.subList(1, lines.size());
+        if (productLines.size() < MIN_IMPORT_RECORDS) {
+            return Flux.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El archivo CSV debe contener al menos " + MIN_IMPORT_RECORDS + " productos"));
+        }
+
+        return Flux.fromIterable(productLines)
                 .index()
                 .map(entry -> parseProduct(entry.getT1().intValue() + 2, entry.getT2()));
     }
 
     private Product parseProduct(int lineNumber, String line) {
-        List<String> values = parseCsvLine(line);
+        return parseProduct(lineNumber, parseCsvLine(line));
+    }
+
+    private Product parseProduct(int lineNumber, List<String> values) {
         if (values.size() != 9) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,

@@ -78,4 +78,4 @@ kubectl config set-context --current --namespace=piero-sotelo-23-namespace
 kubectl get all -n piero-sotelo-23-namespace
 
 # Corremos mediante el tunel el backend
- kubectl port-forward service/piero-sotelo-23-service 8081:30001 -n piero-sotelo-23-namespace
+kubectl port-forward service/piero-sotelo-23-service 8081:30001 -n piero-sotelo-23-namespace

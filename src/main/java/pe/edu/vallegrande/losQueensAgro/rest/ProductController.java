@@ -71,13 +71,37 @@ public class ProductController {
                 .map(count -> ResponseEntity.ok("Se importaron " + count + " productos en MongoDB"));
     }
 
-    //GET /api/products/export - Descargar los productos de MongoDB como CSV
+    //GET /api/products/export?state=T|A|I - Descargar productos como CSV
     @GetMapping(value = "/export", produces = "text/csv")
-    public Mono<ResponseEntity<String>> exportToCsv() {
-        return productService.exportToCsv()
+    public Mono<ResponseEntity<String>> exportToCsv(
+            @RequestParam(defaultValue = "T") String state) {
+        return productService.exportToCsv(state)
                 .map(csv -> ResponseEntity.ok()
                         .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=products.csv")
                         .contentType(MediaType.parseMediaType("text/csv"))
                         .body(csv));
+    }
+
+    //GET /api/products/export/excel?state=T|A|I - Descargar productos como Excel
+    @GetMapping("/export/excel")
+    public Mono<ResponseEntity<byte[]>> exportToExcel(
+            @RequestParam(defaultValue = "T") String state) {
+        return productService.exportToExcel(state)
+                .map(bytes -> ResponseEntity.ok()
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=products.xlsx")
+                        .contentType(MediaType.parseMediaType(
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                        .body(bytes));
+    }
+
+    //GET /api/products/export/pdf?state=T|A|I - Descargar productos como PDF
+    @GetMapping("/export/pdf")
+    public Mono<ResponseEntity<byte[]>> exportToPdf(
+            @RequestParam(defaultValue = "T") String state) {
+        return productService.exportToPdf(state)
+                .map(bytes -> ResponseEntity.ok()
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=products.pdf")
+                        .contentType(MediaType.APPLICATION_PDF)
+                        .body(bytes));
     }
 }
