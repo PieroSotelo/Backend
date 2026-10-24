@@ -1,5 +1,6 @@
 package pe.edu.vallegrande.losQueensAgro.service;
 
+import org.springframework.http.codec.multipart.FilePart;
 import pe.edu.vallegrande.losQueensAgro.model.Person;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -12,6 +13,7 @@ public interface PersonService {
     Mono<Person> update(String id, Person person);
     Mono<Person> delete(String id);
     Mono<Person> restore(String id);
+    Mono<Integer> importFromCsv(FilePart file);
     Mono<Integer> importBundledCsv();
     Mono<byte[]> exportExcel();
     Mono<byte[]> exportPdf();

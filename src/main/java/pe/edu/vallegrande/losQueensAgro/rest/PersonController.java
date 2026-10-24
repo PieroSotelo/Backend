@@ -8,6 +8,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.web.bind.annotation.*;
 import pe.edu.vallegrande.losQueensAgro.model.Person;
 import pe.edu.vallegrande.losQueensAgro.service.PersonService;
@@ -72,11 +73,26 @@ public class PersonController {
         return personService.restore(id);
     }
 
-    @PostMapping("/import")
-    @Operation(summary = "Importar las personas del CSV incluido en el servidor")
-    public Mono<ResponseEntity<String>> importBundledFile() {
-        return personService.importBundledCsv()
-                .map(count -> ResponseEntity.ok("Se importaron " + count + " personas"));
+    // POST /api/person/import - Importar CSV hacia MongoDB
+    @Operation(
+        summary = "Importar personas desde CSV",
+        description = "Importa personas desde un archivo CSV. Encabezado obligatorio: ubigeoCode,name,lastName,documentType,documentNumber,phone,email,role,street,state"
+    )
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+        content = @io.swagger.v3.oas.annotations.media.Content(
+            mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "object"),
+            schemaProperties = @io.swagger.v3.oas.annotations.media.SchemaProperty(
+                name = "file",
+                schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary")
+            )
+        )
+    )
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Mono<ResponseEntity<String>> importFromCsv(
+            @RequestPart("file") FilePart file) {
+        return personService.importFromCsv(file)
+                .map(count -> ResponseEntity.ok("Se importaron " + count + " personas en MongoDB"));
     }
 
     @GetMapping("/export/excel")

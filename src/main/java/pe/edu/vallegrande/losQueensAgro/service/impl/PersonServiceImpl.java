@@ -2,8 +2,7 @@ package pe.edu.vallegrande.losQueensAgro.service.impl;
 
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.csv.CSVFormat;
-import org.apache.commons.csv.CSVParser;
+
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
@@ -19,6 +18,7 @@ import pe.edu.vallegrande.losQueensAgro.repository.mongo.PersonRepository;
 import pe.edu.vallegrande.losQueensAgro.repository.mongo.UbigeoRepository;
 import pe.edu.vallegrande.losQueensAgro.service.PersonService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.ByteArrayOutputStream;
@@ -152,26 +152,48 @@ public class PersonServiceImpl implements PersonService {
     }
 
     @Override
+    public Mono<Integer> importFromCsv(FilePart file) {
+        if (file == null || file.filename().isBlank()) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Debe seleccionar un archivo CSV"));
+        }
+        return file.content()
+                .reduce(new StringBuilder(), (sb, buffer) -> {
+                    byte[] bytes = new byte[buffer.readableByteCount()];
+                    buffer.read(bytes);
+                    org.springframework.core.io.buffer.DataBufferUtils.release(buffer);
+                    sb.append(new String(bytes, StandardCharsets.UTF_8));
+                    return sb;
+                })
+                .map(StringBuilder::toString)
+                .flatMapMany(this::parsePersons)
+                .concatMap(this::save)
+                .count()
+                .map(Math::toIntExact);
+    }
+
+    @Override
     public Mono<Integer> importBundledCsv() {
         return Mono.fromCallable(this::readBundledCsv)
                 .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
-                .flatMap(this::importCsvBytes);
+                .map(bytes -> new String(bytes, StandardCharsets.UTF_8))
+                .flatMapMany(this::parsePersons)
+                .concatMap(this::save)
+                .count()
+                .map(Math::toIntExact);
     }
 
     private byte[] readBundledCsv() throws IOException {
         ClassPathResource resource = new ClassPathResource("csv/person.csv");
+        if (!resource.exists()) {
+            java.io.File file = new java.io.File("csv/person.csv");
+            if (file.exists()) {
+                return java.nio.file.Files.readAllBytes(file.toPath());
+            }
+        }
         try (var input = resource.getInputStream()) {
             return input.readAllBytes();
         }
-    }
-
-    private Mono<Integer> importCsvBytes(byte[] bytes) {
-        return Mono.fromCallable(() -> parseCsv(bytes))
-                .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
-                .flatMapMany(Flux::fromIterable)
-                .concatMap(this::save)
-                .count()
-                .map(Math::toIntExact);
     }
 
     @Override
@@ -277,58 +299,119 @@ public class PersonServiceImpl implements PersonService {
                 .replace("'", "&#39;");
     }
 
-    private List<Person> parseCsv(byte[] bytes) throws Exception {
-        String content = new String(bytes, StandardCharsets.UTF_8);
-        if (!content.isEmpty() && content.charAt(0) == '\uFEFF') {
+    private Flux<Person> parsePersons(String content) {
+        if (content != null && !content.isEmpty() && content.charAt(0) == '\uFEFF') {
             content = content.substring(1);
         }
-        try (CSVParser parser = CSVFormat.DEFAULT.builder()
-                .setHeader()
-                .setSkipHeaderRecord(true)
-                .setTrim(true)
-                .setIgnoreEmptyLines(true)
-                .build()
-                .parse(new StringReader(content))) {
-            List<String> headers = parser.getHeaderNames().stream()
-                    .map(header -> header.toLowerCase(Locale.ROOT))
-                    .toList();
-            List<String> expected = IMPORT_HEADERS.stream()
-                    .map(header -> header.toLowerCase(Locale.ROOT))
-                    .toList();
-            if (!expected.equals(headers)) {
-                throw badRequest("Los encabezados CSV deben ser, en este orden: " + IMPORT_HEADERS);
-            }
+        List<String> lines = (content == null ? "" : content).lines()
+                .map(String::trim)
+                .filter(line -> !line.isBlank())
+                .toList();
 
-            List<Person> people = new ArrayList<>();
-            for (var record : parser) {
-                List<String> values = IMPORT_HEADERS.stream().map(record::get).toList();
-                String state = values.get(9).isBlank() ? "A" : values.get(9).trim().toUpperCase(Locale.ROOT);
-                String role = values.get(7).trim().toUpperCase(Locale.ROOT);
-                if (values.get(0).isBlank() || values.get(1).isBlank() || values.get(2).isBlank()
-                        || values.get(3).isBlank() || values.get(4).isBlank()
-                        || !VALID_ROLES.contains(role)
-                        || (!state.equals("A") && !state.equals("I"))) {
-                    throw badRequest("Datos inválidos en la fila " + (record.getRecordNumber() + 1)
-                            + ". El rol debe ser ADMI, VEN, ALM o CLI y el estado A o I");
-                }
-                people.add(Person.builder()
-                        .ubigeoCode(values.get(0).trim())
-                        .name(values.get(1).trim())
-                        .lastName(values.get(2).trim())
-                        .documentType(values.get(3).trim())
-                        .documentNumber(values.get(4).trim())
-                        .phone(emptyToNull(values.get(5)))
-                        .email(emptyToNull(values.get(6)))
-                        .role(role)
-                        .street(emptyToNull(values.get(8)))
-                        .state(state)
-                        .build());
-            }
-            if (people.size() < MIN_IMPORT_RECORDS) {
-                throw badRequest("El archivo debe contener al menos " + MIN_IMPORT_RECORDS + " personas");
-            }
-            return people;
+        if (lines.isEmpty()) {
+            return Flux.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El archivo CSV está vacío"));
         }
+
+        String headerLine = lines.getFirst();
+        List<String> headers = parseCsvLine(headerLine).stream()
+                .map(h -> h.toLowerCase(Locale.ROOT).replace("_", ""))
+                .toList();
+        List<String> expected = IMPORT_HEADERS.stream()
+                .map(h -> h.toLowerCase(Locale.ROOT).replace("_", ""))
+                .toList();
+
+        if (!expected.equals(headers)) {
+            return Flux.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Los encabezados CSV deben ser: " + String.join(",", IMPORT_HEADERS)));
+        }
+
+        List<Person> people = new ArrayList<>();
+        for (int i = 1; i < lines.size(); i++) {
+            people.add(parsePerson(i + 1, lines.get(i)));
+        }
+
+        if (people.size() < MIN_IMPORT_RECORDS) {
+            return Flux.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El archivo debe contener al menos " + MIN_IMPORT_RECORDS + " personas"));
+        }
+
+        return Flux.fromIterable(people);
+    }
+
+    private Person parsePerson(int lineNumber, String line) {
+        List<String> values = parseCsvLine(line);
+        if (values.size() != IMPORT_HEADERS.size()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "La línea " + lineNumber + " debe contener " + IMPORT_HEADERS.size() + " columnas");
+        }
+
+        String ubigeoCode = required(values.get(0), "ubigeoCode", lineNumber);
+        String name = required(values.get(1), "name", lineNumber);
+        String lastName = required(values.get(2), "lastName", lineNumber);
+        String documentType = required(values.get(3), "documentType", lineNumber);
+        String documentNumber = required(values.get(4), "documentNumber", lineNumber);
+        String phone = emptyToNull(values.get(5));
+        String email = emptyToNull(values.get(6));
+        String role = values.get(7).trim().toUpperCase(Locale.ROOT);
+        String street = emptyToNull(values.get(8));
+        String state = values.get(9).isBlank() ? "A" : values.get(9).trim().toUpperCase(Locale.ROOT);
+
+        if (!VALID_ROLES.contains(role) || (!state.equals("A") && !state.equals("I"))) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Datos inválidos en la línea " + lineNumber + ". El rol debe ser ADMI, VEN, ALM o CLI y el estado A o I");
+        }
+
+        return Person.builder()
+                .ubigeoCode(ubigeoCode)
+                .name(name)
+                .lastName(lastName)
+                .documentType(documentType)
+                .documentNumber(documentNumber)
+                .phone(phone)
+                .email(email)
+                .role(role)
+                .street(street)
+                .state(state)
+                .build();
+    }
+
+    private List<String> parseCsvLine(String line) {
+        List<String> values = new ArrayList<>();
+        StringBuilder value = new StringBuilder();
+        boolean quoted = false;
+
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"') {
+                if (quoted && i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                    value.append('"');
+                    i++;
+                } else {
+                    quoted = !quoted;
+                }
+            } else if (c == ',' && !quoted) {
+                values.add(value.toString().trim());
+                value.setLength(0);
+            } else {
+                value.append(c);
+            }
+        }
+        values.add(value.toString().trim());
+        return values;
+    }
+
+    private String required(String value, String field, int lineNumber) {
+        if (value == null || value.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El campo " + field + " es obligatorio en la línea " + lineNumber);
+        }
+        return value.trim();
     }
 
     private String text(String value) {
