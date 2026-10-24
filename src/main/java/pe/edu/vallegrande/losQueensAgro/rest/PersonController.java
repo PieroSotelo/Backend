@@ -76,7 +76,7 @@ public class PersonController {
     // POST /api/person/import - Importar CSV hacia MongoDB
     @Operation(
         summary = "Importar personas desde CSV",
-        description = "Importa personas desde un archivo CSV. Encabezado obligatorio: ubigeoCode,name,lastName,documentType,documentNumber,phone,email,role,street,state"
+        description = "Importa personas desde un archivo CSV. Encabezado obligatorio: ubigeoCode,name,lastName,documentType,documentNumber,phone,email,role,street,password,state"
     )
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
         content = @io.swagger.v3.oas.annotations.media.Content(

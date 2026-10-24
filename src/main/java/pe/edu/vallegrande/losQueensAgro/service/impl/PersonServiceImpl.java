@@ -28,8 +28,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -39,7 +41,7 @@ public class PersonServiceImpl implements PersonService {
     private static final List<String> VALID_ROLES = List.of("ADMI", "VEN", "ALM", "CLI");
     private static final List<String> IMPORT_HEADERS = List.of(
             "ubigeoCode", "name", "lastName", "documentType", "documentNumber",
-            "phone", "email", "role", "street", "state");
+            "phone", "email", "role", "street", "password", "state");
     private static final String[] EXPORT_HEADERS = {
             "ID", "Ubigeo", "Nombre", "Apellido", "Tipo de documento", "Número de documento",
             "Teléfono", "Correo", "Rol", "Dirección", "Estado", "Fecha de creación"
@@ -87,6 +89,11 @@ public class PersonServiceImpl implements PersonService {
                     person.setEmail(email);
                     person.setDocumentNumber(docNum);
                     person.setPhone(phone);
+                    if (person.getPassword() != null && !person.getPassword().isBlank()) {
+                        person.setPassword(safeTrim(person.getPassword()));
+                    } else {
+                        person.setPassword("123456");
+                    }
                     person.setState(person.getState() == null ? "A" : safeTrim(person.getState()));
                     person.setCreatedDate(LocalDateTime.now());
                     return personRepository.save(person);
@@ -317,19 +324,24 @@ public class PersonServiceImpl implements PersonService {
         List<String> headers = parseCsvLine(headerLine).stream()
                 .map(h -> h.toLowerCase(Locale.ROOT).replace("_", ""))
                 .toList();
-        List<String> expected = IMPORT_HEADERS.stream()
-                .map(h -> h.toLowerCase(Locale.ROOT).replace("_", ""))
-                .toList();
 
-        if (!expected.equals(headers)) {
-            return Flux.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Los encabezados CSV deben ser: " + String.join(",", IMPORT_HEADERS)));
+        Map<String, Integer> colIndex = new HashMap<>();
+        for (int i = 0; i < headers.size(); i++) {
+            colIndex.put(headers.get(i), i);
+        }
+
+        List<String> requiredHeaders = List.of("ubigeocode", "name", "lastname", "documenttype", "documentnumber", "role", "state");
+        for (String req : requiredHeaders) {
+            if (!colIndex.containsKey(req)) {
+                return Flux.error(new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Falta el encabezado obligatorio: " + req + ". Encabezados válidos: " + String.join(",", IMPORT_HEADERS)));
+            }
         }
 
         List<Person> people = new ArrayList<>();
         for (int i = 1; i < lines.size(); i++) {
-            people.add(parsePerson(i + 1, lines.get(i)));
+            people.add(parsePerson(i + 1, lines.get(i), colIndex));
         }
 
         if (people.size() < MIN_IMPORT_RECORDS) {
@@ -341,24 +353,33 @@ public class PersonServiceImpl implements PersonService {
         return Flux.fromIterable(people);
     }
 
-    private Person parsePerson(int lineNumber, String line) {
+    private Person parsePerson(int lineNumber, String line, Map<String, Integer> colIndex) {
         List<String> values = parseCsvLine(line);
-        if (values.size() != IMPORT_HEADERS.size()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "La línea " + lineNumber + " debe contener " + IMPORT_HEADERS.size() + " columnas");
+
+        String ubigeoCode = getField(values, colIndex, "ubigeocode", lineNumber, true);
+        String name = getField(values, colIndex, "name", lineNumber, true);
+        String lastName = getField(values, colIndex, "lastname", lineNumber, true);
+        String documentType = getField(values, colIndex, "documenttype", lineNumber, true);
+        String documentNumber = getField(values, colIndex, "documentnumber", lineNumber, true);
+        String phone = getField(values, colIndex, "phone", lineNumber, false);
+        String email = getField(values, colIndex, "email", lineNumber, false);
+        String roleStr = getField(values, colIndex, "role", lineNumber, true);
+        String role = roleStr != null ? roleStr.toUpperCase(Locale.ROOT) : "";
+        String street = getField(values, colIndex, "street", lineNumber, false);
+
+        String password = getField(values, colIndex, "password", lineNumber, false);
+        if (password == null || password.isBlank()) {
+            password = getField(values, colIndex, "contrasena", lineNumber, false);
+        }
+        if (password == null || password.isBlank()) {
+            password = getField(values, colIndex, "clave", lineNumber, false);
+        }
+        if (password == null || password.isBlank()) {
+            password = "123456";
         }
 
-        String ubigeoCode = required(values.get(0), "ubigeoCode", lineNumber);
-        String name = required(values.get(1), "name", lineNumber);
-        String lastName = required(values.get(2), "lastName", lineNumber);
-        String documentType = required(values.get(3), "documentType", lineNumber);
-        String documentNumber = required(values.get(4), "documentNumber", lineNumber);
-        String phone = emptyToNull(values.get(5));
-        String email = emptyToNull(values.get(6));
-        String role = values.get(7).trim().toUpperCase(Locale.ROOT);
-        String street = emptyToNull(values.get(8));
-        String state = values.get(9).isBlank() ? "A" : values.get(9).trim().toUpperCase(Locale.ROOT);
+        String stateStr = getField(values, colIndex, "state", lineNumber, false);
+        String state = (stateStr == null || stateStr.isBlank()) ? "A" : stateStr.toUpperCase(Locale.ROOT);
 
         if (!VALID_ROLES.contains(role) || (!state.equals("A") && !state.equals("I"))) {
             throw new ResponseStatusException(
@@ -372,12 +393,32 @@ public class PersonServiceImpl implements PersonService {
                 .lastName(lastName)
                 .documentType(documentType)
                 .documentNumber(documentNumber)
-                .phone(phone)
-                .email(email)
+                .phone(emptyToNull(phone))
+                .email(emptyToNull(email))
                 .role(role)
-                .street(street)
+                .street(emptyToNull(street))
+                .password(password.trim())
                 .state(state)
                 .build();
+    }
+
+    private String getField(List<String> values, Map<String, Integer> colIndex, String headerName, int lineNumber, boolean isRequired) {
+        Integer idx = colIndex.get(headerName);
+        if (idx == null || idx >= values.size()) {
+            if (isRequired) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "El campo " + headerName + " es obligatorio en la línea " + lineNumber);
+            }
+            return null;
+        }
+        String val = values.get(idx);
+        if (isRequired && (val == null || val.isBlank())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El campo " + headerName + " es obligatorio en la línea " + lineNumber);
+        }
+        return val != null ? val.trim() : null;
     }
 
     private List<String> parseCsvLine(String line) {
