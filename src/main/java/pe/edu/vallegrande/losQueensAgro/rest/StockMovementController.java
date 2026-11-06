@@ -1,6 +1,6 @@
 package pe.edu.vallegrande.losQueensAgro.rest;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -11,10 +11,10 @@ import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/api/v1/stock-movements")
+@RequiredArgsConstructor
 public class StockMovementController {
 
-    @Autowired
-    private StockMovementService service;
+    private final StockMovementService service;
 
     @GetMapping
     public Flux<StockMovement> getAll() {
