@@ -13,6 +13,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 import pe.edu.vallegrande.losQueensAgro.model.Person;
 import pe.edu.vallegrande.losQueensAgro.repository.mongo.PersonRepository;
 import pe.edu.vallegrande.losQueensAgro.repository.mongo.UbigeoRepository;
@@ -29,16 +30,18 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Service
 public class PersonServiceImpl implements PersonService {
 
     private static final int MIN_IMPORT_RECORDS = 10;
-    private static final List<String> VALID_ROLES = List.of("ADMI", "VEN", "ALM", "CLI");
+    private static final List<String> VALID_ROLES = List.of("ADM", "VEN", "ALM", "CLI");
     private static final List<String> IMPORT_HEADERS = List.of(
             "ubigeoCode", "name", "lastName", "documentType", "documentNumber",
             "phone", "email", "role", "street", "password", "state");
@@ -46,13 +49,18 @@ public class PersonServiceImpl implements PersonService {
             "ID", "Ubigeo", "Nombre", "Apellido", "Tipo de documento", "Número de documento",
             "Teléfono", "Correo", "Rol", "Dirección", "Estado", "Fecha de creación"
     };
+    private static final String UBIGEO_CSV_HEADER = "code,region,province,district";
 
     private final PersonRepository personRepository;
     private final UbigeoRepository ubigeoRepository;
+    private final Mono<Set<String>> bundledUbigeoCodes;
 
     public PersonServiceImpl(PersonRepository personRepository, UbigeoRepository ubigeoRepository) {
         this.personRepository = personRepository;
         this.ubigeoRepository = ubigeoRepository;
+        this.bundledUbigeoCodes = Mono.fromCallable(this::readBundledUbigeoCodes)
+                .subscribeOn(Schedulers.boundedElastic())
+                .cache();
     }
 
     @Override
@@ -201,6 +209,40 @@ public class PersonServiceImpl implements PersonService {
         try (var input = resource.getInputStream()) {
             return input.readAllBytes();
         }
+    }
+
+    private Set<String> readBundledUbigeoCodes() throws IOException {
+        ClassPathResource resource = new ClassPathResource("csv/ubigeo.csv");
+        byte[] content;
+        if (!resource.exists()) {
+            java.io.File file = new java.io.File("csv/ubigeo.csv");
+            if (!file.exists()) {
+                throw new IOException("No se encontró el archivo csv/ubigeo.csv");
+            }
+            content = java.nio.file.Files.readAllBytes(file.toPath());
+        } else {
+            try (var input = resource.getInputStream()) {
+                content = input.readAllBytes();
+            }
+        }
+
+        List<String> lines = new String(content, StandardCharsets.UTF_8).lines()
+                .map(String::trim)
+                .filter(line -> !line.isBlank())
+                .toList();
+        if (lines.isEmpty() || !UBIGEO_CSV_HEADER.equalsIgnoreCase(lines.getFirst())) {
+            throw new IOException("El encabezado de csv/ubigeo.csv no es válido");
+        }
+
+        Set<String> codes = new HashSet<>();
+        for (int i = 1; i < lines.size(); i++) {
+            List<String> values = parseCsvLine(lines.get(i));
+            if (values.size() != 4 || !values.getFirst().matches("^\\d{6}$")) {
+                throw new IOException("Código de ubigeo inválido en csv/ubigeo.csv, línea " + (i + 1));
+            }
+            codes.add(values.getFirst());
+        }
+        return Set.copyOf(codes);
     }
 
     @Override
@@ -384,7 +426,7 @@ public class PersonServiceImpl implements PersonService {
         if (!VALID_ROLES.contains(role) || (!state.equals("A") && !state.equals("I"))) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Datos inválidos en la línea " + lineNumber + ". El rol debe ser ADMI, VEN, ALM o CLI y el estado A o I");
+                    "Datos inválidos en la línea " + lineNumber + ". El rol debe ser ADM, VEN, ALM o CLI y el estado A o I");
         }
 
         return Person.builder()
@@ -491,9 +533,16 @@ public class PersonServiceImpl implements PersonService {
         }
 
         return ubigeoRepository.findByCode(ubigeoCode)
-                .switchIfEmpty(Mono.error(new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "El código de ubigeo no existe")))
-                .then();
+                .hasElement()
+                .flatMap(existsInDatabase -> {
+                    if (existsInDatabase) {
+                        return Mono.empty();
+                    }
+                    return bundledUbigeoCodes.flatMap(codes -> codes.contains(ubigeoCode)
+                            ? Mono.empty()
+                            : Mono.error(new ResponseStatusException(
+                                    HttpStatus.BAD_REQUEST, "El código de ubigeo no existe")));
+                });
     }
 
     private String normalizeState(String state) {
