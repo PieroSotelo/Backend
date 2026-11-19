@@ -1,13 +1,25 @@
-commercial_name,ruc,phone,email,address,ubigeo_code
-Agro Tierra Viva S.A.C.,20602001001,912300001,tierra.viva@agrotvs.pe,Av. Los Frutales 101 - Lima,150101
-Semillas del Peru E.I.R.L.,20602001002,912300002,semillas@semiperu.pe,Jr. Cosecha 202 - Lima,150101
-Fertil Norte S.A.,20602001003,912300003,fertnorte@fnorte.pe,Av. Irrigacion 303 - Lima,150508
-Verde Campo S.A.C.,20602001004,912300004,verde.campo@vcampo.pe,Calle Huerto 404 - Lima,150508
-Proveedora Andina E.I.R.L.,20602001005,912300005,andina@provandina.pe,Jr. Chacra 505 - Lima,150503
-Agricola Los Andes S.A.,20602001006,912300006,losandes@agriandes.pe,Av. Pampa 606 - Lima,150503
-Distribuidora Agrosur S.A.C.,20602001007,912300007,agrosur@distasur.pe,Av. Sembradores 707 - Lima,150505
-Campo Fertil del Norte E.I.R.L.,20602001008,912300008,campofertil@cfnorte.pe,Calle Riego 808 - Lima,150505
-Cultivos Premium S.A.,20602001009,912300009,cultivos@cpremium.pe,Av. Biohuerto 909 - Lima,150101
-Agropecuaria Santa Rosa S.A.C.,20602001010,912300010,srosa@agrosrosa.pe,Jr. Parcela 1010 - Lima,150101
-Insumos Agricolas del Sur S.A.,20602001011,912300011,insumos@iasur.pe,Av. Abono 1111 - Lima,150508
-Cosecha Andina E.I.R.L.,20602001012,912300012,cosecha.andina@candina.pe,Calle Surco 1212 - Lima,150503
+commercial_name,ruc,phone,email,address,ubigeo_code,state
+Agro Tierra Viva S.A.C.,20602001001,912300001,tierra.viva@agrotvs.pe,Av. Los Frutales 101 - Lima,150101,A
+Semillas del Peru E.I.R.L.,20602001002,912300002,semillas@semiperu.pe,Jr. Cosecha 202 - Lima,150101,A
+Fertil Norte S.A.,20602001003,912300003,fertnorte@fnorte.pe,Av. Irrigacion 303 - Lima,150508,A
+Verde Campo S.A.C.,20602001004,912300004,verde.campo@vcampo.pe,Calle Huerto 404 - Lima,150508,A
+Proveedora Andina E.I.R.L.,20602001005,912300005,andina@provandina.pe,Jr. Chacra 505 - Lima,150503,A
+Agricola Los Andes S.A.,20602001006,912300006,losandes@agriandes.pe,Av. Pampa 606 - Lima,150503,A
+Distribuidora Agrosur S.A.C.,20602001007,912300007,agrosur@distasur.pe,Av. Sembradores 707 - Lima,150505,A
+Campo Fertil del Norte E.I.R.L.,20602001008,912300008,campofertil@cfnorte.pe,Calle Riego 808 - Lima,150505,A
+Cultivos Premium S.A.,20602001009,912300009,cultivos@cpremium.pe,Av. Biohuerto 909 - Lima,150101,A
+Agropecuaria Santa Rosa S.A.C.,20602001010,912300010,srosa@agrosrosa.pe,Jr. Parcela 1010 - Lima,150101,A
+Insumos Agricolas del Sur S.A.,20602001011,912300011,insumos@iasur.pe,Av. Abono 1111 - Lima,150508,A
+Cosecha Andina E.I.R.L.,20602001012,912300012,cosecha.andina@candina.pe,Calle Surco 1212 - Lima,150503,A
+Bio Fertilizantes del Centro S.A.C.,20602001013,912300013,biofertil@biocentro.pe,Av. Central 1313 - Lima,150101,I
+Riego Tecnificado del Sur S.A.,20602001014,912300014,riego@riegosur.pe,Jr. Canal 1414 - Lima,150508,I
+Semilleros Unidos E.I.R.L.,20602001015,912300015,semilleros@sunidos.pe,Av. Espiga 1515 - Lima,150503,I
+Agropecuaria El Valle S.A.C.,20602001016,912300016,valle@agrovalle.pe,Calle Flor 1616 - Lima,150505,I
+Tierra Fertil Export S.A.,20602001017,912300017,export@tfertil.pe,Av. Sol 1717 - Lima,150101,I
+Distribuidora Agroquimica E.I.R.L.,20602001018,912300018,quimica@distragro.pe,Jr. Sur 1818 - Lima,150508,I
+Insumos del Campo S.A.C.,20602001019,912300019,campo@insumoscamp.pe,Av. Verde 1919 - Lima,150503,I
+Nutrientes Vegetales S.A.,20602001020,912300020,nutrientes@nutriveg.pe,Calle Brote 2020 - Lima,150505,I
+Agroindustrias San Isidro E.I.R.L.,20602001021,912300021,sanisidro@agrosan.pe,Jr. Huaral 2121 - Lima,150101,I
+Cultivos del Oriente S.A.C.,20602001022,912300022,oriente@cultoriente.pe,Av. Selva 2222 - Lima,150508,I
+Semillas y Granos del Peru S.A.,20602001023,912300023,granos@semigranos.pe,Calle Trigo 2323 - Lima,150503,I
+Fertilizantes Ecologicos E.I.R.L.,20602001024,912300024,eco@ferteco.pe,Av. Raiz 2424 - Lima,150505,I

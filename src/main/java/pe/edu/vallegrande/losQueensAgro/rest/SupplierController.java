@@ -67,7 +67,7 @@ public class SupplierController {
     // POST /api/suppliers/import - Importar CSV hacia MongoDB
     @io.swagger.v3.oas.annotations.Operation(
         summary = "Importar proveedores desde CSV",
-        description = "Importa proveedores desde un archivo CSV (máx. 5 MB, si el código lo valida). Encabezado obligatorio: commercial_name,ruc,phone,email,address,ubigeo_code"
+        description = "Importa proveedores desde un archivo CSV (máx. 5 MB, si el código lo valida). Encabezado obligatorio: commercial_name,ruc,phone,email,address,ubigeo_code,state"
     )
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
         content = @io.swagger.v3.oas.annotations.media.Content(
@@ -87,10 +87,11 @@ public class SupplierController {
                         "Se importaron " + count + " proveedores en MongoDB"));
     }
 
-    // GET /api/suppliers/export - Descargar proveedores como CSV
+    // GET /api/suppliers/export?state=T|A|I - Descargar proveedores como CSV
     @GetMapping(value = "/export", produces = "text/csv")
-    public Mono<ResponseEntity<String>> exportToCsv() {
-        return supplierService.exportToCsv()
+    public Mono<ResponseEntity<String>> exportToCsv(
+            @RequestParam(defaultValue = "T") String state) {
+        return supplierService.exportToCsv(state)
                 .map(csv -> ResponseEntity.ok()
                         .header(HttpHeaders.CONTENT_DISPOSITION,
                                 "attachment; filename=suppliers.csv")
@@ -98,25 +99,27 @@ public class SupplierController {
                         .body(csv));
     }
 
-    // GET /api/suppliers/export/excel - Descargar proveedores como Excel
+    // GET /api/suppliers/export/excel?state=T|A|I - Descargar proveedores como Excel
     @GetMapping("/export/excel")
-    public Mono<ResponseEntity<byte[]>> exportToExcel() {
-        return supplierService.exportToExcel()
+    public Mono<ResponseEntity<byte[]>> exportToExcel(
+            @RequestParam(defaultValue = "T") String state) {
+        return supplierService.exportToExcel(state)
                 .map(bytes -> ResponseEntity.ok()
                         .header(HttpHeaders.CONTENT_DISPOSITION,
-                                "attachment; filename=proveedores.xlsx")
-                        .header(HttpHeaders.CONTENT_TYPE,
-                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                                "attachment; filename=suppliers.xlsx")
+                        .contentType(MediaType.parseMediaType(
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                         .body(bytes));
     }
 
-    // GET /api/suppliers/export/pdf - Descargar proveedores como PDF
+    // GET /api/suppliers/export/pdf?state=T|A|I - Descargar proveedores como PDF
     @GetMapping("/export/pdf")
-    public Mono<ResponseEntity<byte[]>> exportToPdf() {
-        return supplierService.exportToPdf()
+    public Mono<ResponseEntity<byte[]>> exportToPdf(
+            @RequestParam(defaultValue = "T") String state) {
+        return supplierService.exportToPdf(state)
                 .map(bytes -> ResponseEntity.ok()
                         .header(HttpHeaders.CONTENT_DISPOSITION,
-                                "attachment; filename=proveedores.pdf")
+                                "attachment; filename=suppliers.pdf")
                         .contentType(MediaType.APPLICATION_PDF)
                         .body(bytes));
     }

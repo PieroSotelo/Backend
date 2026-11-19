@@ -37,7 +37,8 @@ public class SupplierServiceImpl implements SupplierService {
     private static final String INACTIVE = "I";
 
     // Encabezado CSV: snake_case igual que products.csv
-    private static final String CSV_HEADER = "commercial_name,ruc,phone,email,address,ubigeo_code";
+    private static final String CSV_HEADER = "commercial_name,ruc,phone,email,address,ubigeo_code,state";
+    private static final String CSV_HEADER_LEGACY = "commercial_name,ruc,phone,email,address,ubigeo_code";
 
     // ===========================================================================
     // CRUD existente (sin cambios)
@@ -68,7 +69,9 @@ public class SupplierServiceImpl implements SupplierService {
                 .then(validateDuplicatesForCreate(supplier))
                 .then(Mono.defer(() -> {
                     supplier.setUbigeoCode(ubigeoCode);
-                    supplier.setState(ACTIVE);
+                    if (supplier.getState() == null || supplier.getState().isBlank()) {
+                        supplier.setState(ACTIVE);
+                    }
                     supplier.setCreatedDate(LocalDateTime.now());
                     return supplierRepository.save(supplier);
                 }));
@@ -144,7 +147,12 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public Mono<String> exportToCsv() {
-        return supplierRepository.findAll()
+        return exportToCsv("T");
+    }
+
+    @Override
+    public Mono<String> exportToCsv(String state) {
+        return suppliersForExport(state)
                 .map(this::toCsvRow)
                 .collectList()
                 .map(rows -> {
@@ -161,7 +169,12 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public Mono<byte[]> exportToExcel() {
-        return supplierRepository.findAll()
+        return exportToExcel("T");
+    }
+
+    @Override
+    public Mono<byte[]> exportToExcel(String state) {
+        return suppliersForExport(state)
                 .collectList()
                 .flatMap(suppliers -> Mono.fromCallable(() -> buildExcel(suppliers))
                         .subscribeOn(Schedulers.boundedElastic()));
@@ -248,10 +261,31 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public Mono<byte[]> exportToPdf() {
-        return supplierRepository.findAll()
+        return exportToPdf("T");
+    }
+
+    @Override
+    public Mono<byte[]> exportToPdf(String state) {
+        return suppliersForExport(state)
                 .collectList()
                 .flatMap(suppliers -> Mono.fromCallable(() -> buildPdf(suppliers))
                         .subscribeOn(Schedulers.boundedElastic()));
+    }
+
+    private Flux<Supplier> suppliersForExport(String state) {
+        String normalizedState = normalizeExportState(state);
+        return "T".equals(normalizedState)
+                ? supplierRepository.findAll()
+                : supplierRepository.findByState(normalizedState);
+    }
+
+    private String normalizeExportState(String state) {
+        String normalized = state == null ? "T" : state.trim().toUpperCase();
+        if (!"T".equals(normalized) && !ACTIVE.equals(normalized) && !INACTIVE.equals(normalized)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El estado debe ser T (todos), A (activos) o I (inactivos)");
+        }
+        return normalized;
     }
 
     private byte[] buildPdf(List<Supplier> suppliers) throws Exception {
@@ -375,7 +409,7 @@ public class SupplierServiceImpl implements SupplierService {
         }
 
         String header = lines.getFirst();
-        if (!CSV_HEADER.equalsIgnoreCase(header)) {
+        if (!CSV_HEADER.equalsIgnoreCase(header) && !CSV_HEADER_LEGACY.equalsIgnoreCase(header)) {
             return Flux.error(new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "El encabezado debe ser: " + CSV_HEADER));
@@ -389,11 +423,15 @@ public class SupplierServiceImpl implements SupplierService {
 
     private Supplier parseSupplier(int lineNumber, String line) {
         List<String> values = parseCsvLine(line);
-        if (values.size() != 6) {
+        if (values.size() != 6 && values.size() != 7) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "La linea " + lineNumber + " debe contener 6 columnas");
+                    "La linea " + lineNumber + " debe contener 6 o 7 columnas");
         }
+
+        String state = (values.size() == 7 && !values.get(6).isBlank())
+                ? values.get(6).trim().toUpperCase()
+                : ACTIVE;
 
         try {
             return Supplier.builder()
@@ -403,6 +441,7 @@ public class SupplierServiceImpl implements SupplierService {
                     .email(required(values.get(3), "email", lineNumber))
                     .address(required(values.get(4), "address", lineNumber))
                     .ubigeoCode(required(values.get(5), "ubigeo_code", lineNumber))
+                    .state(state)
                     .build();
         } catch (ResponseStatusException e) {
             throw e;
