@@ -1,11 +1,11 @@
 category_id,supplier_id,name,description,media_unit,unit_price,quantity,expiration_date,state
-cat-agro-001,6a8a10a23484fb34a269782e,Urea granulada mega forte,Fertilizante nitrogenado para cultivos,KG,4.50,100,2027-12-31T23:59:59,A
-cat-agro-001,6a8a10a23484fb34a269782e,Fertilizante foliar mega forte,Fertilizante foliar para crecimiento de plantas,L,28.90,40,2027-10-31T23:59:59,A
-cat-agro-002,6a8a10a23484fb34a269782e,Herbicida agricola mega forte,Herbicida para control de malezas,L,35.00,30,2028-06-30T23:59:59,A
-cat-agro-002,6a8a10a23484fb34a269782e,Insecticida agricola mega forte,Insecticida para control de plagas,L,42.50,25,2028-03-31T23:59:59,A
-cat-agro-003,6a8a10a23484fb34a269782e,Fungicida agricola mega forte,Fungicida preventivo para cultivos,KG,55.90,20,2028-01-31T23:59:59,A
-cat-agro-003,6a8a10a23484fb34a269782e,Compost organico premium mega forte,Abono organico para mejorar la fertilidad del suelo,KG,18.75,60,2029-02-28T23:59:59,A
-cat-agro-001,6a8a10a23484fb34a269782e,Nitrato de amonio mega forte,Fertilizante granulado de alta solubilidad,KG,32.40,45,2028-09-30T23:59:59,A
-cat-agro-002,6a8a10a23484fb34a269782e,Controlador de plagas mega forte,Producto para control preventivo de insectos,L,27.80,35,2027-11-30T23:59:59,I
-cat-agro-003,6a8a10a23484fb34a269782e,Semillas de maiz hibrido mega forte,Semillas seleccionadas para cultivos de maiz,KG,12.50,80,2029-05-31T23:59:59,A
-cat-agro-001,6a8a10a23484fb34a269782e,Cal agricola dolomita mega forte,Corrector de acidez para terrenos agricolas,KG,9.90,70,2029-08-31T23:59:59,I
+cat-agro-001,6afe3e27e5bace1ebde95340,Urea granulada mega forte,Fertilizante nitrogenado para cultivos,KG,4.50,100,2027-12-31T23:59:59,A
+cat-agro-001,6afe3e27e5bace1ebde95340,Fertilizante foliar mega forte,Fertilizante foliar para crecimiento de plantas,L,28.90,40,2027-10-31T23:59:59,A
+cat-agro-002,6afe3e27e5bace1ebde95340,Herbicida agricola mega forte,Herbicida para control de malezas,L,35.00,30,2028-06-30T23:59:59,A
+cat-agro-002,6afe3e27e5bace1ebde95340,Insecticida agricola mega forte,Insecticida para control de plagas,L,42.50,25,2028-03-31T23:59:59,A
+cat-agro-003,6afe3e27e5bace1ebde95340,Fungicida agricola mega forte,Fungicida preventivo para cultivos,KG,55.90,20,2028-01-31T23:59:59,A
+cat-agro-003,6afe3e27e5bace1ebde95341,Compost organico premium mega forte,Abono organico para mejorar la fertilidad del suelo,KG,18.75,60,2029-02-28T23:59:59,A
+cat-agro-001,6afe3e27e5bace1ebde95341,Nitrato de amonio mega forte,Fertilizante granulado de alta solubilidad,KG,32.40,45,2028-09-30T23:59:59,A
+cat-agro-002,6afe3e27e5bace1ebde95341,Controlador de plagas mega forte,Producto para control preventivo de insectos,L,27.80,35,2027-11-30T23:59:59,I
+cat-agro-003,6afe3e27e5bace1ebde95341,Semillas de maiz hibrido mega forte,Semillas seleccionadas para cultivos de maiz,KG,12.50,80,2029-05-31T23:59:59,A
+cat-agro-001,6afe3e27e5bace1ebde95341,Cal agricola dolomita mega forte,Corrector de acidez para terrenos agricolas,KG,9.90,70,2029-08-31T23:59:59,I
