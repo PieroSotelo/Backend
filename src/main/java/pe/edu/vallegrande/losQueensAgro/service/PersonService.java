@@ -16,5 +16,7 @@ public interface PersonService {
     Mono<Integer> importFromCsv(FilePart file);
     Mono<Integer> importBundledCsv();
     Mono<byte[]> exportExcel();
+    Mono<byte[]> exportExcel(String state);
     Mono<byte[]> exportPdf();
+    Mono<byte[]> exportPdf(String state);
 }

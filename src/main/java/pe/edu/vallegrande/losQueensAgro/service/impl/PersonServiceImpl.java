@@ -46,8 +46,7 @@ public class PersonServiceImpl implements PersonService {
             "ubigeoCode", "name", "lastName", "documentType", "documentNumber",
             "phone", "email", "role", "street", "password", "state");
     private static final String[] EXPORT_HEADERS = {
-            "ID", "Ubigeo", "Nombre", "Apellido", "Tipo de documento", "Número de documento",
-            "Teléfono", "Correo", "Rol", "Dirección", "Estado", "Fecha de creación"
+            "NOMBRE", "APELLIDO", "DOCUMENTO", "CORREO", "ROL", "ESTADO"
     };
     private static final String UBIGEO_CSV_HEADER = "code,region,province,district";
 
@@ -247,7 +246,12 @@ public class PersonServiceImpl implements PersonService {
 
     @Override
     public Mono<byte[]> exportExcel() {
-        return personRepository.findAll()
+        return exportExcel("T");
+    }
+
+    @Override
+    public Mono<byte[]> exportExcel(String state) {
+        return peopleForExport(state)
                 .collectList()
                 .flatMap(people -> Mono.fromCallable(() -> {
                     try (XSSFWorkbook workbook = new XSSFWorkbook();
@@ -271,20 +275,14 @@ public class PersonServiceImpl implements PersonService {
                         for (int index = 0; index < people.size(); index++) {
                             Person person = people.get(index);
                             Row row = sheet.createRow(index + 1);
-                            row.createCell(0).setCellValue(text(person.getId()));
-                            row.createCell(1).setCellValue(text(person.getUbigeoCode()));
-                            row.createCell(2).setCellValue(text(person.getName()));
-                            row.createCell(3).setCellValue(text(person.getLastName()));
-                            row.createCell(4).setCellValue(text(person.getDocumentType()));
-                            row.createCell(5).setCellValue(text(person.getDocumentNumber()));
-                            row.createCell(6).setCellValue(text(person.getPhone()));
-                            row.createCell(7).setCellValue(text(person.getEmail()));
-                            row.createCell(8).setCellValue(text(person.getRole()));
-                            row.createCell(9).setCellValue(text(person.getStreet()));
-                            row.createCell(10).setCellValue(text(person.getState()));
-                            row.createCell(11).setCellValue(person.getCreatedDate() == null ? ""
-                                    : person.getCreatedDate().format(
-                                            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+                            row.createCell(0).setCellValue(text(person.getName()));
+                            row.createCell(1).setCellValue(text(person.getLastName()));
+                            row.createCell(2).setCellValue(text(person.getDocumentType()) + " "
+                                    + text(person.getDocumentNumber()));
+                            row.createCell(3).setCellValue(text(person.getEmail()));
+                            row.createCell(4).setCellValue(text(person.getRole()));
+                            row.createCell(5).setCellValue(
+                                    "I".equalsIgnoreCase(person.getState()) ? "INACTIVO" : "ACTIVO");
                         }
                         for (int column = 0; column < EXPORT_HEADERS.length; column++) {
                             sheet.autoSizeColumn(column);
@@ -297,7 +295,12 @@ public class PersonServiceImpl implements PersonService {
 
     @Override
     public Mono<byte[]> exportPdf() {
-        return personRepository.findAll()
+        return exportPdf("T");
+    }
+
+    @Override
+    public Mono<byte[]> exportPdf(String state) {
+        return peopleForExport(state)
                 .collectList()
                 .flatMap(people -> Mono.fromCallable(() -> {
                     try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
@@ -315,22 +318,38 @@ public class PersonServiceImpl implements PersonService {
                 }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic()));
     }
 
+    private Flux<Person> peopleForExport(String state) {
+        String normalizedState = normalizeExportState(state);
+        return "T".equals(normalizedState)
+                ? personRepository.findAll()
+                : personRepository.findByState(normalizedState);
+    }
+
+    private String normalizeExportState(String state) {
+        String normalizedState = normalizeState(state);
+        if (!"T".equals(normalizedState) && !"A".equals(normalizedState) && !"I".equals(normalizedState)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El estado debe ser T (todos), A (activos) o I (inactivos)");
+        }
+        return normalizedState;
+    }
+
     private String buildPersonReportHtml(List<Person> people) throws IOException {
         String template = new ClassPathResource("template/person.html")
                 .getContentAsString(StandardCharsets.UTF_8);
         StringBuilder rows = new StringBuilder();
         for (Person person : people) {
             rows.append("<tr>")
-                    .append("<td>").append(escapeHtml(text(person.getName()))).append("</td>")
-                    .append("<td>").append(escapeHtml(text(person.getLastName()))).append("</td>")
-                    .append("<td>").append(escapeHtml(text(person.getDocumentType()))).append(" ")
-                    .append(escapeHtml(text(person.getDocumentNumber()))).append("</td>")
-                    .append("<td>").append(escapeHtml(text(person.getRole()))).append("</td>")
-                    .append("<td class=\"")
-                    .append("I".equalsIgnoreCase(person.getState()) ? "estado-inactivo" : "estado-activo")
-                    .append("\">")
-                    .append("I".equalsIgnoreCase(person.getState()) ? "INACTIVO" : "ACTIVO")
-                    .append("</td>")
+                    .append(tableCell(person.getName()))
+                    .append(tableCell(person.getLastName()))
+                    .append(tableCell(text(person.getDocumentType()) + " "
+                            + text(person.getDocumentNumber())))
+                    .append(tableCell(person.getEmail()))
+                    .append(tableCell(person.getRole()))
+                    .append(tableCellWithClass(
+                            "I".equalsIgnoreCase(person.getState()) ? "INACTIVO" : "ACTIVO",
+                            "I".equalsIgnoreCase(person.getState())
+                                    ? "estado-inactivo" : "estado-activo"))
                     .append("</tr>");
         }
         return template
@@ -338,6 +357,15 @@ public class PersonServiceImpl implements PersonService {
                         DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))))
                 .replace("{{total}}", Integer.toString(people.size()))
                 .replace("{{rows}}", rows.toString());
+    }
+
+    private String tableCell(String value) {
+        return tableCellWithClass(text(value), "");
+    }
+
+    private String tableCellWithClass(String value, String cssClass) {
+        return "<td" + (cssClass.isEmpty() ? "" : " class=\"" + cssClass + "\"") + ">"
+                + escapeHtml(value) + "</td>";
     }
 
     private String escapeHtml(String value) {

@@ -97,8 +97,9 @@ public class PersonController {
 
     @GetMapping("/export/excel")
     @Operation(summary = "Exportar personas a Excel")
-    public Mono<ResponseEntity<byte[]>> exportExcel() {
-        return personService.exportExcel()
+    public Mono<ResponseEntity<byte[]>> exportExcel(
+            @RequestParam(defaultValue = "T") String state) {
+        return personService.exportExcel(state)
                 .map(bytes -> attachment(
                         bytes,
                         "personas.xlsx",
@@ -107,8 +108,9 @@ public class PersonController {
 
     @GetMapping("/export/pdf")
     @Operation(summary = "Exportar personas a PDF")
-    public Mono<ResponseEntity<byte[]>> exportPdf() {
-        return personService.exportPdf()
+    public Mono<ResponseEntity<byte[]>> exportPdf(
+            @RequestParam(defaultValue = "T") String state) {
+        return personService.exportPdf(state)
                 .map(bytes -> attachment(bytes, "personas.pdf", MediaType.APPLICATION_PDF_VALUE));
     }
 
