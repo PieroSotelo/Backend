@@ -19,7 +19,7 @@ Microservicio backend para gestionar información agrícola. Está desarrollado 
 
 ## Ejecución local
 
-La aplicación lee su configuración de variables de entorno. Los valores predeterminados están en [`application.yaml`](src/main/resources/application.yaml).
+La aplicación lee su configuración de variables de entorno. Los valores predeterminados están en [`application.yml`](src/main/resources/application.yml).
 
 | Variable | Valor predeterminado |
 | --- | --- |
@@ -30,7 +30,7 @@ La aplicación lee su configuración de variables de entorno. Los valores predet
 | `SQL_SERVER_PORT` | `1433` |
 | `SQL_SERVER_DATABASE` | `losqueens_db` |
 | `SQL_SERVER_USERNAME` | `sa` |
-| `SQL_SERVER_PASSWORD` | Configurado en `application.yaml` |
+| `SQL_SERVER_PASSWORD` | Configurado en `application.yml` |
 
 Configura `SQL_SERVER_PASSWORD` y las demás credenciales mediante variables de entorno antes de ejecutar; no uses credenciales de ejemplo en entornos compartidos o de producción.
 
@@ -50,7 +50,7 @@ La API estará disponible en `http://localhost:8081`.
 
 ## Despliegue en Minikube
 
-El repositorio contiene manifiestos separados por entorno en directorios `manifest-*`. Selecciona el directorio correspondiente a tu configuración y adapta los nombres de recursos y archivos en los comandos siguientes. Kubernetes no construye la imagen al aplicar los manifiestos: el Deployment debe apuntar a una imagen disponible en un registro o cargada en Minikube.
+Los manifiestos de referencia del backend están en [`manifest/`](manifest/); los manifiestos específicos de los integrantes permanecen en `manifest-*`. Kubernetes no construye la imagen al aplicar los manifiestos: el Deployment debe apuntar a una imagen disponible en un registro o cargada en Minikube.
 
 ### 1. Iniciar y verificar Minikube
 
@@ -64,40 +64,33 @@ Confirma que el contexto sea `minikube`. Si la aplicación depende de una base d
 
 ### 2. Preparar y aplicar los manifiestos
 
-Define los datos de tu despliegue. Sustituye los valores de ejemplo por los nombres y rutas que declares en tus manifiestos:
+El manifiesto de Deployment referencia un Secret que no se versiona en `manifest/`.
+Créalo previamente con `MONGO_URI`, `SQL_SERVER_HOST`, `SQL_SERVER_PORT`,
+`SQL_SERVER_DATABASE`, `SQL_SERVER_USERNAME` y `SQL_SERVER_PASSWORD`. También puedes
+aplicar el Secret de ejemplo del directorio del entorno, evitando almacenar credenciales
+reales en Git.
 
 ```bash
-NAMESPACE="mi-namespace"
-DEPLOYMENT="mi-aplicacion"
-SERVICE="mi-servicio"
-MANIFEST_DIR="ruta/a/manifiestos"
+kubectl apply -f manifest/namespace.yaml
+kubectl apply -f manifest-aynara/aynara-nolazco-14-secret.yml
+kubectl apply -f manifest/configmap.yaml
+kubectl apply -f manifest/deployment.yaml
+kubectl apply -f manifest/service.yaml
 ```
 
-Reemplaza esos valores genéricos por los nombres y la ruta que uses. El directorio debe contener los manifiestos de Namespace, Secret, ConfigMap, Deployment y Service. Ajusta el Deployment para que cargue la configuración que necesita la aplicación (por ejemplo, con `envFrom.configMapRef` y `envFrom.secretRef`). Los valores de configuración no llegan al contenedor solo por crear un ConfigMap o Secret: el Deployment debe referenciarlos.
-
-Desde la raíz del repositorio, aplica los recursos en este orden:
+Espera al despliegue y revisa los Pods:
 
 ```bash
-kubectl apply -f "$MANIFEST_DIR/namespace.yaml"
-kubectl apply -f "$MANIFEST_DIR/secret.yaml"
-kubectl apply -f "$MANIFEST_DIR/configmap.yaml"
-kubectl apply -f "$MANIFEST_DIR/deployment.yaml"
-kubectl apply -f "$MANIFEST_DIR/service.yaml"
-```
-
-Los nombres de archivo (`namespace.yaml`, etc.) son ilustrativos; usa los nombres reales de tus manifiestos.
-
-Espera a que el despliegue esté disponible y revisa los Pods:
-
-```bash
-kubectl rollout status "deployment/$DEPLOYMENT" -n "$NAMESPACE" --timeout=120s
-kubectl get pods -n "$NAMESPACE"
+kubectl rollout status deployment/aynara-nolazco-14-deployment \
+  -n aynara-nolazco-14-namespace --timeout=120s
+kubectl get pods -n aynara-nolazco-14-namespace
 ```
 
 Si un Pod no inicia, revisa sus logs:
 
 ```bash
-kubectl logs "deployment/$DEPLOYMENT" -n "$NAMESPACE" --tail=200
+kubectl logs deployment/aynara-nolazco-14-deployment \
+  -n aynara-nolazco-14-namespace --tail=200
 ```
 
 ### 3. Acceder a la API
@@ -105,10 +98,12 @@ kubectl logs "deployment/$DEPLOYMENT" -n "$NAMESPACE" --tail=200
 Abre una terminal y mantén activo el reenvío del puerto:
 
 ```bash
-kubectl port-forward "service/$SERVICE" 8081:8081 -n "$NAMESPACE"
+kubectl port-forward service/aynara-nolazco-14-service 8081:30002 \
+  -n aynara-nolazco-14-namespace
 ```
 
-El segundo puerto (`8081`) debe coincidir con el puerto declarado en el Service; cámbialo si tu manifiesto usa otro. En otra terminal, abre la documentación de la API en `http://localhost:8081/swagger-ui.html` o `http://localhost:8081/api-docs`. Detén el reenvío con `Ctrl+C`.
+En otra terminal, abre la documentación de la API en `http://localhost:8081/swagger-ui.html`
+o `http://localhost:8081/api-docs`. Detén el reenvío con `Ctrl+C`.
 
 ### Actualizar la imagen de la aplicación
 
@@ -122,8 +117,9 @@ docker push registro.example.com/grupo/aplicacion:1.0.0
 Reemplaza la ruta del Dockerfile y la etiqueta por los valores de tu proyecto y registro. Actualiza `spec.template.spec.containers[].image` en el manifiesto del Deployment con esa misma etiqueta. Luego aplica el manifiesto y espera a que se complete la actualización:
 
 ```bash
-kubectl apply -f "$MANIFEST_DIR/deployment.yaml"
-kubectl rollout status "deployment/$DEPLOYMENT" -n "$NAMESPACE" --timeout=120s
+kubectl apply -f manifest/deployment.yaml
+kubectl rollout status deployment/aynara-nolazco-14-deployment \
+  -n aynara-nolazco-14-namespace --timeout=120s
 ```
 
 ### Seguridad de los manifiestos
@@ -135,7 +131,7 @@ Los valores de Kubernetes `Secret` codificados en Base64 no están cifrados. No 
 Cuando ya no necesites el entorno, elimina el namespace y los recursos que contiene:
 
 ```bash
-kubectl delete namespace "$NAMESPACE"
+kubectl delete namespace aynara-nolazco-14-namespace
 ```
 
 ## Compilar y probar

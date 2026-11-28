@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aynara-nolazco-14-deployment
+  namespace: aynara-nolazco-14-namespace
+  labels:
+    app: aynara-nolazco-14-deployment
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: aynara-nolazco-14-deployment
+  template:
+    metadata:
+      labels:
+        app: aynara-nolazco-14-deployment
+    spec:
+      containers:
+        - name: aynara-nolazco-14-container
+          image: aynaranolazco/s5-springwebflux-mongodb:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8081
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: aynara-nolazco-14-configmap
+            - secretRef:
+                name: aynara-nolazco-14-secret
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1
+              memory: 768Mi

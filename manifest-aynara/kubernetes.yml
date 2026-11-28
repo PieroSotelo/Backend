@@ -1,72 +1,34 @@
-# Este archivo NO es un manifiesto YAML de Kubernetes.
-# Es un script de ayuda con los comandos que usamos para crear, validar y probar
-# el entorno de Aynara en Minikube/Kubernetes.
+# Guía de comandos para levantar y probar el backend en Minikube.
+# Ejecutar los comandos desde la raíz del repositorio.
 
-# -----------------------------
-# PASO A PASO - CREAR Y PROBAR
-# -----------------------------
-
-# 1) verificar el estado del clúster
+# 1) Verificar e iniciar Minikube si hace falta.
 minikube status
-
-# 2) iniciar Minikube si está detenido
 minikube start
 
-# SQL Server debe estar ejecutándose en el host y aceptar conexiones en el puerto 1433.
-# El Secret usa host.minikube.internal para llegar al host desde Minikube.
+# SQL Server debe aceptar conexiones desde Minikube por el puerto 1433.
+# El Secret existente configura el host y las credenciales de las bases de datos.
 
-# 3) entrar a la carpeta de manifiestos
-cd manifest-aynara
-
-# 4) crear namespace
-kubectl apply -f aynara-nolazco-14-namespace.yml
-
-# 5) crear secret
-kubectl apply -f aynara-nolazco-14-secret.yml
-
-# 6) crear configmap
-kubectl apply -f aynara-nolazco-14-configmap.yml
-
-# 7) crear deployment
-kubectl apply -f aynara-nolazco-14-deployment.yml
-kubectl rollout restart deployment/aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace
-kubectl rollout status deployment/aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace
-
-# 8) crear service
-kubectl apply -f aynara-nolazco-14-service.yml
-
-# 9) verificar que los recursos existan
-kubectl get all,secrets,configmaps -n aynara-nolazco-14-namespace
-
-# 10) revisar pods
-kubectl get pods -n aynara-nolazco-14-namespace
-
-# 11) esperar a que estén Ready
-kubectl wait --for=condition=Ready pod -l app=aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace --timeout=120s
-
-# 12) revisar logs de la aplicación
-kubectl logs deploy/aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace --tail=200
-
-# 13) hacer port-forward para probarla localmente
-kubectl port-forward service/aynara-nolazco-14-service 8081:30002 -n aynara-nolazco-14-namespace
-
-# 14) probar usando curl desde la máquina host
-curl http://localhost:8081
-
-# -----------------------------
-# VERSION CORTA
-# -----------------------------
-
-cd /Users/apple/ASE251S4_T03-be
-kubectl apply -f manifest-aynara/aynara-nolazco-14-namespace.yml
+# 2) Crear el namespace, Secret y ConfigMap.
+kubectl apply -f manifest/namespace.yaml
 kubectl apply -f manifest-aynara/aynara-nolazco-14-secret.yml
-kubectl apply -f manifest-aynara/aynara-nolazco-14-configmap.yml
-kubectl apply -f manifest-aynara/aynara-nolazco-14-deployment.yml
-kubectl rollout restart deployment/aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace
-kubectl rollout status deployment/aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace
-kubectl apply -f manifest-aynara/aynara-nolazco-14-service.yml
+kubectl apply -f manifest/configmap.yaml
+
+# 3) Aplicar el Deployment y el Service.
+kubectl apply -f manifest/deployment.yaml
+kubectl apply -f manifest/service.yaml
+kubectl rollout status deployment/aynara-nolazco-14-deployment \
+  -n aynara-nolazco-14-namespace --timeout=120s
+
+# 4) Inspeccionar recursos y Pods.
 kubectl get all,secrets,configmaps -n aynara-nolazco-14-namespace
-#ACCESO A SWAGGER
-kubectl wait --for=condition=Ready pod -l app=aynara-nolazco-14-deployment -n aynara-nolazco-14-namespace --timeout=120s
-kubectl port-forward service/aynara-nolazco-14-service 8081:30002 -n aynara-nolazco-14-namespace
-curl http://localhost:8081
+kubectl get pods -n aynara-nolazco-14-namespace
+kubectl wait --for=condition=Ready pod \
+  -l app=aynara-nolazco-14-deployment \
+  -n aynara-nolazco-14-namespace --timeout=120s
+kubectl logs deploy/aynara-nolazco-14-deployment \
+  -n aynara-nolazco-14-namespace --tail=200
+
+# 5) Mantener este comando activo y probar Swagger desde otra terminal.
+kubectl port-forward service/aynara-nolazco-14-service 8081:30002 \
+  -n aynara-nolazco-14-namespace
+curl http://localhost:8081/swagger-ui.html

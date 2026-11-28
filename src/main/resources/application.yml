@@ -1,0 +1,25 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: losqueensagro
+  data:
+    mongodb:
+      database: ${MONGO_DATABASE:losqueensagro_db}
+      uri: ${MONGO_URI:mongodb://localhost:27017}
+  r2dbc:
+    url: r2dbc:sqlserver://${SQL_SERVER_HOST:localhost}:${SQL_SERVER_PORT:1433}/${SQL_SERVER_DATABASE:losqueens_db}?encrypt=true&trustServerCertificate=true
+    username: ${SQL_SERVER_USERNAME:sa}
+    password: ${SQL_SERVER_PASSWORD:Password123!}
+springdoc:
+  api-docs:
+    enabled: true
+    path: /api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+logging:
+  level:
+    org.springframework.data.mongodb.core.ReactiveMongoTemplate: DEBUG
