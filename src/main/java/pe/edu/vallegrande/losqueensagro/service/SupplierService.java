@@ -21,17 +21,17 @@ public interface SupplierService {
 
     Mono<Supplier> restore(String id);
 
-    Mono<Integer> importFromCsv(FilePart file);   // Importa proveedores desde un archivo CSV
+    Mono<Integer> importFromCsv(FilePart file);
 
-    Mono<String> exportToCsv();                   // Exporta los proveedores almacenados a CSV
+    Mono<String> exportToCsv();
 
-    Mono<String> exportToCsv(String state);        // Exporta proveedores a CSV filtrados por estado
+    Mono<String> exportToCsv(String state);
 
-    Mono<byte[]> exportToExcel();                 // Exporta los proveedores a Excel (.xlsx)
+    Mono<byte[]> exportToExcel();
 
-    Mono<byte[]> exportToExcel(String state);     // Exporta proveedores a Excel filtrados por estado
+    Mono<byte[]> exportToExcel(String state);
 
-    Mono<byte[]> exportToPdf();                   // Exporta los proveedores a PDF
+    Mono<byte[]> exportToPdf();
 
-    Mono<byte[]> exportToPdf(String state);       // Exporta proveedores a PDF filtrados por estado
+    Mono<byte[]> exportToPdf(String state);
 }

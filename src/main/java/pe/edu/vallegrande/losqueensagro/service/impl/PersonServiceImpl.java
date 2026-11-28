@@ -120,27 +120,27 @@ public class PersonServiceImpl implements PersonService {
         return personRepository.findById(id)
                 .switchIfEmpty(Mono.error(new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Persona no encontrada con id: " + id)))
-                .flatMap(existente -> validateGeographicCode(geographicCode)
+                .flatMap(existing -> validateGeographicCode(geographicCode)
                         .then(validateUniques(email, docNum, phone, id))
                         .then(Mono.defer(() -> {
-                            existente.setGeographicCode(geographicCode);
-                            existente.setName(safeTrim(person.getName()));
-                            existente.setLastName(safeTrim(person.getLastName()));
-                            existente.setDocumentType(safeTrim(person.getDocumentType()));
-                            existente.setDocumentNumber(docNum);
-                            existente.setPhone(phone);
-                            existente.setEmail(email);
-                            existente.setRole(safeTrim(person.getRole()));
-                            existente.setStreet(safeTrim(person.getStreet()));
+                            existing.setGeographicCode(geographicCode);
+                            existing.setName(safeTrim(person.getName()));
+                            existing.setLastName(safeTrim(person.getLastName()));
+                            existing.setDocumentType(safeTrim(person.getDocumentType()));
+                            existing.setDocumentNumber(docNum);
+                            existing.setPhone(phone);
+                            existing.setEmail(email);
+                            existing.setRole(safeTrim(person.getRole()));
+                            existing.setStreet(safeTrim(person.getStreet()));
                             if (person.getPassword() != null && !person.getPassword().isBlank()) {
-                                existente.setPassword(safeTrim(person.getPassword()));
+                                existing.setPassword(safeTrim(person.getPassword()));
                             }
                             if (person.getState() != null) {
-                                existente.setState(safeTrim(person.getState()));
+                                existing.setState(safeTrim(person.getState()));
                             }
-                            existente.setUpdateDate(LocalDateTime.now());
+                            existing.setUpdateDate(LocalDateTime.now());
 
-                            return personRepository.save(existente);
+                            return personRepository.save(existing);
                         }))
                 );
     }

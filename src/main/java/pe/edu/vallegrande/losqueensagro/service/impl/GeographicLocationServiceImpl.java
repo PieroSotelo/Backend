@@ -35,6 +35,10 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
     private static final String INACTIVE = "I";
 
     private static final String CSV_HEADER = "code,region,province,district";
+    private static final int FOOTER_OFFSET = 20;
+    private static final int COLUMN_WIDTH_ADJUSTMENT = 512;
+    private static final int IMPORTED_COUNTER = 0;
+    private static final int SKIPPED_COUNTER = 1;
 
     private final GeographicLocationRepository geographicLocationRepository;
 
@@ -166,16 +170,16 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
     }
 
     private Mono<String> importGeographicLocations(List<GeographicLocation> geographicLocations) {
-        int[] counters = new int[2]; // [0] = importados, [1] = omitidos
+        int[] counters = new int[2];
         return Flux.fromIterable(geographicLocations)
                 .concatMap(location -> geographicLocationRepository.existsByCode(location.getCode())
                         .flatMap(exists -> {
                             if (Boolean.TRUE.equals(exists)) {
-                                counters[1]++;
+                                counters[SKIPPED_COUNTER]++;
                                 return Mono.just(false);
                             } else {
                                 return create(location)
-                                        .doOnSuccess(saved -> counters[0]++)
+                                        .doOnSuccess(saved -> counters[IMPORTED_COUNTER]++)
                                         .thenReturn(true);
                             }
                         }))
@@ -207,10 +211,6 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
                 .build();
     }
 
-    // ===========================================================================
-    // EXPORTACIÓN CSV
-    // ===========================================================================
-
     @Override
     public Mono<String> exportToCsv() {
         return geographicLocationRepository.findAll()
@@ -232,10 +232,6 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
                 csvValue(u.getDistrict()),
                 csvValue(u.getState()));
     }
-
-    // ===========================================================================
-    // EXPORTACIÓN EXCEL (Apache POI en boundedElastic)
-    // ===========================================================================
 
     @Override
     public Mono<byte[]> exportToExcel() {
@@ -310,7 +306,7 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
     private void resizeExcelColumns(XSSFSheet sheet) {
         for (int column = 0; column < EXCEL_HEADERS.length; column++) {
             sheet.autoSizeColumn(column);
-            sheet.setColumnWidth(column, sheet.getColumnWidth(column) + 512);
+            sheet.setColumnWidth(column, sheet.getColumnWidth(column) + COLUMN_WIDTH_ADJUSTMENT);
         }
     }
 
@@ -319,10 +315,6 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
         cell.setCellValue(value != null ? value : "");
         cell.setCellStyle(style);
     }
-
-    // ===========================================================================
-    // EXPORTACIÓN PDF (OpenPDF en boundedElastic)
-    // ===========================================================================
 
     @Override
     public Mono<byte[]> exportToPdf() {
@@ -354,7 +346,7 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
                 Font footerFont = FontFactory.getFont(FontFactory.HELVETICA, 8, Color.GRAY);
                 Phrase footer = new Phrase("Página " + currentWriter.getPageNumber(), footerFont);
                 ColumnText.showTextAligned(content, Element.ALIGN_RIGHT, footer,
-                        currentDocument.right(), currentDocument.bottom() - 20, 0);
+                        currentDocument.right(), currentDocument.bottom() - FOOTER_OFFSET, 0);
             }
         });
     }
@@ -428,9 +420,6 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
 
     private static final String[] PDF_HEADERS = {"Código", "Región", "Provincia", "Distrito", "Estado"};
 
-    // ===========================================================================
-    // Helpers CSV y validación
-    // ===========================================================================
 
     private String required(String value, String field, int lineNumber) {
         if (value == null || value.isBlank()) {

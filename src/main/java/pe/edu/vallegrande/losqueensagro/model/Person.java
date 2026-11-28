@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
 public class Person {
 
     @Id
-    private String id; // Mongo genera ObjectIds de tipo String
+    private String id;
 
     @JsonProperty("ubigeoCode")
     @Field("ubigeo_code")
@@ -55,7 +55,6 @@ public class Person {
     @Field("state")
     private String state;
 
-    // CAMPOS DE AUDITORÍA
     @Field("created_date")
     private LocalDateTime createdDate;
 

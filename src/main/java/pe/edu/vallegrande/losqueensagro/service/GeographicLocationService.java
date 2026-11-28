@@ -15,8 +15,8 @@ public interface GeographicLocationService {
     Mono<GeographicLocation> restore(String id);
     Flux<GeographicLocation> findByState(String state);
 
-    Mono<String> importFromCsv(FilePart file);   // Importa ubigeos desde CSV
-    Mono<String> exportToCsv();                   // Exporta ubigeos a CSV
-    Mono<byte[]> exportToExcel();                 // Exporta ubigeos a Excel (.xlsx)
-    Mono<byte[]> exportToPdf();                   // Exporta ubigeos a PDF (.pdf)
+    Mono<String> importFromCsv(FilePart file);
+    Mono<String> exportToCsv();
+    Mono<byte[]> exportToExcel();
+    Mono<byte[]> exportToPdf();
 }

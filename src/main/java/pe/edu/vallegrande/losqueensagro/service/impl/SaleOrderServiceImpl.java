@@ -12,6 +12,8 @@ import pe.edu.vallegrande.losqueensagro.repository.sql.SaleOrderRepository;
 import pe.edu.vallegrande.losqueensagro.repository.sql.OrderDetailsRepository;
 import pe.edu.vallegrande.losqueensagro.rest.SaleOrderTransactionRequest;
 import pe.edu.vallegrande.losqueensagro.service.SaleOrderService;
+import pe.edu.vallegrande.losqueensagro.service.exception.InvalidResourceException;
+import pe.edu.vallegrande.losqueensagro.service.exception.ResourceNotFoundException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -109,14 +111,13 @@ public class SaleOrderServiceImpl implements SaleOrderService {
 
         private Mono<OrderDetails> buildOrderDetails(SaleOrderTransactionRequest.ItemRequest item) {
         return productRepository.findById(item.getProductId())
-            .switchIfEmpty(Mono.error(new IllegalArgumentException(
-                "Producto no encontrado: " + item.getProductId())))
+            .switchIfEmpty(Mono.error(new ResourceNotFoundException("Producto", item.getProductId())))
                     .flatMap(product -> {
                         validateQuantity(item);
                         BigDecimal requestedQuantity = item.getQuantity();
                         if (product.getQuantity() == null
                                 || BigDecimal.valueOf(product.getQuantity()).compareTo(requestedQuantity) < 0) {
-                            return Mono.error(new IllegalArgumentException(
+                            return Mono.error(new InvalidResourceException(
                                     "Stock insuficiente para el producto: " + item.getProductId()));
                         }
 
@@ -129,17 +130,16 @@ public class SaleOrderServiceImpl implements SaleOrderService {
 
         private Mono<Void> validatePerson(String personId) {
             if (personId == null) {
-                return Mono.error(new IllegalArgumentException("El ID de la persona es obligatorio"));
+                return Mono.error(new InvalidResourceException("El ID de la persona es obligatorio"));
             }
             return personRepository.findById(personId)
-                    .switchIfEmpty(Mono.error(new IllegalArgumentException(
-                        "Persona no encontrada: " + personId)))
+                    .switchIfEmpty(Mono.error(new ResourceNotFoundException("Persona", personId)))
                     .then();
         }
         private void validateQuantity(SaleOrderTransactionRequest.ItemRequest item) {
             if (item.getQuantity() == null || item.getQuantity().signum() <= 0
                     || item.getQuantity().stripTrailingZeros().scale() > 0) {
-                throw new IllegalArgumentException("La cantidad debe ser un entero mayor que cero");
+                throw new InvalidResourceException("La cantidad debe ser un entero mayor que cero");
             }
         }
 

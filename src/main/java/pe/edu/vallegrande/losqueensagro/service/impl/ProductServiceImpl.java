@@ -12,6 +12,7 @@ import pe.edu.vallegrande.losqueensagro.repository.mongo.CategoryRepository;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.ProductRepository;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.SupplierRepository;
 import pe.edu.vallegrande.losqueensagro.service.ProductService;
+import pe.edu.vallegrande.losqueensagro.service.support.CsvContentReader;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvLineParser;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -113,19 +114,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public Mono<Integer> importFromCsv(org.springframework.http.codec.multipart.FilePart file) {
-        if (file == null || file.filename().isBlank()) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Debe seleccionar un archivo CSV"));
-        }
-        return file.content()
-                .reduce(new StringBuilder(), (content, buffer) -> {
-                    byte[] bytes = new byte[buffer.readableByteCount()];
-                    buffer.read(bytes);
-                    org.springframework.core.io.buffer.DataBufferUtils.release(buffer);
-                    content.append(new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
-                    return content;
-                })
-                .map(StringBuilder::toString)
+        return CsvContentReader.read(file)
                 .flatMapMany(this::parseProducts)
                 .concatMap(this::create)
                 .count()

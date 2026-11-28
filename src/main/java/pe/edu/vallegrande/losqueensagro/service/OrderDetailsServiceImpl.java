@@ -9,7 +9,7 @@ import reactor.core.publisher.Mono;
 
 @Service
 @RequiredArgsConstructor
-public class OrderDetailsServiceImpl {
+public class OrderDetailsServiceImpl implements OrderDetailsService {
 
     private final OrderDetailsRepository repository;
 

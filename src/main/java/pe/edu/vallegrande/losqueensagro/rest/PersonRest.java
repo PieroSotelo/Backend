@@ -73,7 +73,6 @@ public class PersonRest {
         return personService.restore(id);
     }
 
-    // POST /api/person/import - Importar CSV hacia MongoDB
     @Operation(
         summary = "Importar personas desde CSV",
         description = "Importa personas desde un archivo CSV. Encabezado obligatorio: ubigeoCode,name,lastName,documentType,documentNumber,phone,email,role,street,password,state"

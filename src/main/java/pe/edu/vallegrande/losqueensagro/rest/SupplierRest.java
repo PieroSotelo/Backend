@@ -20,51 +20,43 @@ public class SupplierRest {
 
     private final SupplierService supplierService;
 
-    // GET /api/suppliers - Listar todos
     @GetMapping
     public Flux<Supplier> listAll() {
         return supplierService.findAll();
     }
 
-    // GET /api/suppliers/state/{state} - Listar por estado
     @GetMapping("/state/{state}")
     public Flux<Supplier> listByState(@PathVariable String state) {
         return supplierService.findByState(state);
     }
 
-    // GET /api/suppliers/{id} - Obtener por ID
     @GetMapping("/{id}")
     public Mono<Supplier> getById(@PathVariable String id) {
         return supplierService.findById(id);
     }
 
-    // POST /api/suppliers - Crear proveedor
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<Supplier> create(@Valid @RequestBody Supplier supplier) {
         return supplierService.create(supplier);
     }
 
-    // PUT /api/suppliers/{id} - Actualizar proveedor
     @PutMapping("/{id}")
     public Mono<Supplier> update(@PathVariable String id,
                                  @Valid @RequestBody Supplier supplier) {
         return supplierService.update(id, supplier);
     }
 
-    // PATCH /api/suppliers/{id}/delete - Eliminar (logico)
     @PatchMapping("/{id}/delete")
     public Mono<Supplier> delete(@PathVariable String id) {
         return supplierService.delete(id);
     }
 
-    // PATCH /api/suppliers/{id}/restore - Restaurar
     @PatchMapping("/{id}/restore")
     public Mono<Supplier> restore(@PathVariable String id) {
         return supplierService.restore(id);
     }
 
-    // POST /api/suppliers/import - Importar CSV hacia MongoDB
     @io.swagger.v3.oas.annotations.Operation(
         summary = "Importar proveedores desde CSV",
         description = "Importa proveedores desde un archivo CSV (máx. 5 MB, si el código lo valida). Encabezado obligatorio: commercial_name,ruc,phone,email,address,ubigeo_code,state"
@@ -87,7 +79,6 @@ public class SupplierRest {
                         "Se importaron " + count + " proveedores en MongoDB"));
     }
 
-    // GET /api/suppliers/export?state=T|A|I - Descargar proveedores como CSV
     @GetMapping(value = "/export", produces = "text/csv")
     public Mono<ResponseEntity<String>> exportToCsv(
             @RequestParam(defaultValue = "T") String state) {
@@ -99,7 +90,6 @@ public class SupplierRest {
                         .body(csv));
     }
 
-    // GET /api/suppliers/export/excel?state=T|A|I - Descargar proveedores como Excel
     @GetMapping("/export/excel")
     public Mono<ResponseEntity<byte[]>> exportToExcel(
             @RequestParam(defaultValue = "T") String state) {
@@ -112,7 +102,6 @@ public class SupplierRest {
                         .body(bytes));
     }
 
-    // GET /api/suppliers/export/pdf?state=T|A|I - Descargar proveedores como PDF
     @GetMapping("/export/pdf")
     public Mono<ResponseEntity<byte[]>> exportToPdf(
             @RequestParam(defaultValue = "T") String state) {

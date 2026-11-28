@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pe.edu.vallegrande.losqueensagro.model.OrderDetails;
-import pe.edu.vallegrande.losqueensagro.service.OrderDetailsServiceImpl;
+import pe.edu.vallegrande.losqueensagro.service.OrderDetailsService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -21,7 +21,7 @@ import reactor.core.publisher.Mono;
 @RequiredArgsConstructor
 public class OrderDetailsRest {
 
-    private final OrderDetailsServiceImpl service;
+    private final OrderDetailsService service;
 
     @GetMapping
     public Flux<OrderDetails> findAll() {

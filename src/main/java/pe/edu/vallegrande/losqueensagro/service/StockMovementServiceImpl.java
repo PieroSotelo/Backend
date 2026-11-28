@@ -1,27 +1,24 @@
 package pe.edu.vallegrande.losqueensagro.service;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import pe.edu.vallegrande.losqueensagro.model.StockMovement;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.PersonRepository;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.ProductRepository;
 import pe.edu.vallegrande.losqueensagro.repository.sql.StockMovementRepository;
+import pe.edu.vallegrande.losqueensagro.service.exception.ResourceNotFoundException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.LocalDateTime;
 
 @Service
-public class StockMovementServiceImpl {
+@RequiredArgsConstructor
+public class StockMovementServiceImpl implements StockMovementService {
 
-    @Autowired
-    private StockMovementRepository repository;
-
-    @Autowired
-    private PersonRepository personRepository;
-
-    @Autowired
-    private ProductRepository productRepository;
+    private final StockMovementRepository repository;
+    private final PersonRepository personRepository;
+    private final ProductRepository productRepository;
 
     public Flux<StockMovement> findAll() {
         return repository.findAll();
@@ -40,10 +37,10 @@ public class StockMovementServiceImpl {
                         productRepository.existsById(stockMovement.getProductId()))
                 .flatMap(exists -> {
                     if (!exists.getT1()) {
-                        return Mono.error(new IllegalArgumentException("Persona no encontrada: " + stockMovement.getPersonId()));
+                        return Mono.error(new ResourceNotFoundException("Persona", stockMovement.getPersonId()));
                     }
                     if (!exists.getT2()) {
-                        return Mono.error(new IllegalArgumentException("Producto no encontrado: " + stockMovement.getProductId()));
+                        return Mono.error(new ResourceNotFoundException("Producto", stockMovement.getProductId()));
                     }
                     return repository.save(stockMovement);
                 });

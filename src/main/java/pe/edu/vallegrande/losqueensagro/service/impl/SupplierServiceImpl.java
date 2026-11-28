@@ -15,6 +15,7 @@ import pe.edu.vallegrande.losqueensagro.model.Supplier;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.SupplierRepository;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.GeographicLocationRepository;
 import pe.edu.vallegrande.losqueensagro.service.SupplierService;
+import pe.edu.vallegrande.losqueensagro.service.support.CsvContentReader;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvLineParser;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -38,7 +39,6 @@ public class SupplierServiceImpl implements SupplierService {
     private static final String ACTIVE   = "A";
     private static final String INACTIVE = "I";
 
-    // Encabezado CSV: snake_case igual que products.csv
     private static final String CSV_HEADER = "commercial_name,ruc,phone,email,address,ubigeo_code,state";
     private static final String CSV_HEADER_LEGACY = "commercial_name,ruc,phone,email,address,ubigeo_code";
     private static final String[] EXCEL_HEADERS = {
@@ -48,10 +48,8 @@ public class SupplierServiceImpl implements SupplierService {
     private static final float[] PDF_COLUMN_WIDTHS = {3.5f, 1.5f, 1.3f, 3f, 3.5f, 1.3f, 1f};
     private static final Color HEADER_COLOR = new Color(15, 61, 46);
     private static final Color ALTERNATE_ROW_COLOR = new Color(232, 245, 240);
-
-    // ===========================================================================
-    // CRUD existente (sin cambios)
-    // ===========================================================================
+    private static final int FOOTER_OFFSET = 20;
+    private static final int COLUMN_WIDTH_ADJUSTMENT = 512;
 
     @Override
     public Flux<Supplier> findAll() {
@@ -125,34 +123,14 @@ public class SupplierServiceImpl implements SupplierService {
                 });
     }
 
-    // ===========================================================================
-    // IMPORTACION CSV (mismo patron que ProductServiceImpl)
-    // ===========================================================================
-
     @Override
     public Mono<Integer> importFromCsv(FilePart file) {
-        if (file == null || file.filename().isBlank()) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Debe seleccionar un archivo CSV"));
-        }
-        return file.content()
-                .reduce(new StringBuilder(), (sb, buffer) -> {
-                    byte[] bytes = new byte[buffer.readableByteCount()];
-                    buffer.read(bytes);
-                    org.springframework.core.io.buffer.DataBufferUtils.release(buffer);
-                    sb.append(new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
-                    return sb;
-                })
-                .map(StringBuilder::toString)
+        return CsvContentReader.read(file)
                 .flatMapMany(this::parseSuppliers)
                 .concatMap(this::create)
                 .count()
                 .map(Math::toIntExact);
     }
-
-    // ===========================================================================
-    // EXPORTACION CSV (mismo patron que ProductServiceImpl)
-    // ===========================================================================
 
     @Override
     public Mono<String> exportToCsv() {
@@ -171,10 +149,6 @@ public class SupplierServiceImpl implements SupplierService {
                     return String.join("\n", lines) + "\n";
                 });
     }
-
-    // ===========================================================================
-    // EXPORTACION EXCEL (POI, bloqueante en boundedElastic)
-    // ===========================================================================
 
     @Override
     public Mono<byte[]> exportToExcel() {
@@ -252,7 +226,7 @@ public class SupplierServiceImpl implements SupplierService {
     private void resizeExcelColumns(XSSFSheet sheet) {
         for (int column = 0; column < EXCEL_HEADERS.length; column++) {
             sheet.autoSizeColumn(column);
-            sheet.setColumnWidth(column, sheet.getColumnWidth(column) + 512);
+            sheet.setColumnWidth(column, sheet.getColumnWidth(column) + COLUMN_WIDTH_ADJUSTMENT);
         }
     }
 
@@ -261,10 +235,6 @@ public class SupplierServiceImpl implements SupplierService {
         cell.setCellValue(value != null ? value : "");
         cell.setCellStyle(style);
     }
-
-    // ===========================================================================
-    // EXPORTACION PDF (OpenPDF, bloqueante en boundedElastic)
-    // ===========================================================================
 
     @Override
     public Mono<byte[]> exportToPdf() {
@@ -318,7 +288,7 @@ public class SupplierServiceImpl implements SupplierService {
                 Font font = FontFactory.getFont(FontFactory.HELVETICA, 8, Color.GRAY);
                 Phrase footer = new Phrase("Pagina " + currentWriter.getPageNumber(), font);
                 ColumnText.showTextAligned(content, Element.ALIGN_RIGHT, footer,
-                        currentDocument.right(), currentDocument.bottom() - 20, 0);
+                        currentDocument.right(), currentDocument.bottom() - FOOTER_OFFSET, 0);
             }
         });
     }
@@ -389,10 +359,6 @@ public class SupplierServiceImpl implements SupplierService {
         total.setAlignment(Element.ALIGN_RIGHT);
         document.add(total);
     }
-
-    // ===========================================================================
-    // Helpers CSV (mismo estilo que ProductServiceImpl)
-    // ===========================================================================
 
     private Flux<Supplier> parseSuppliers(String content) {
         List<String> lines = content.lines()
@@ -478,9 +444,6 @@ public class SupplierServiceImpl implements SupplierService {
         return text;
     }
 
-    // ===========================================================================
-    // Helpers validacion (existentes, sin cambios)
-    // ===========================================================================
 
     private Mono<Void> validateDuplicatesForCreate(Supplier supplier) {
         return checkDuplicate(

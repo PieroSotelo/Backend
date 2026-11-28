@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pe.edu.vallegrande.losqueensagro.model.StockMovement;
-import pe.edu.vallegrande.losqueensagro.service.StockMovementServiceImpl;
+import pe.edu.vallegrande.losqueensagro.service.StockMovementService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -14,7 +14,7 @@ import reactor.core.publisher.Mono;
 @RequiredArgsConstructor
 public class StockMovementRest {
 
-    private final StockMovementServiceImpl service;
+    private final StockMovementService service;
 
     @GetMapping
     public Flux<StockMovement> getAll() {

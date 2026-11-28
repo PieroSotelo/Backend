@@ -31,7 +31,6 @@ public class GeographicLocationRest {
         return geographicLocationService.findAll();
     }
 
-    // GET /api/ubigeo/export - Descargar ubigeos como CSV
     @GetMapping(value = "/export", produces = "text/csv")
     public Mono<ResponseEntity<String>> exportToCsv() {
         return geographicLocationService.exportToCsv()
@@ -42,7 +41,6 @@ public class GeographicLocationRest {
                         .body(csv));
     }
 
-    // GET /api/ubigeo/export/excel - Descargar ubigeos como Excel
     @GetMapping("/export/excel")
     public Mono<ResponseEntity<byte[]>> exportToExcel() {
         return geographicLocationService.exportToExcel()
@@ -54,7 +52,6 @@ public class GeographicLocationRest {
                         .body(bytes));
     }
 
-    // GET /api/ubigeo/export/pdf - Descargar ubigeos como PDF
     @GetMapping("/export/pdf")
     public Mono<ResponseEntity<byte[]>> exportToPdf() {
         return geographicLocationService.exportToPdf()
@@ -65,7 +62,6 @@ public class GeographicLocationRest {
                         .body(bytes));
     }
 
-    // POST /api/ubigeo/import - Importar CSV hacia MongoDB
     @Operation(
         summary = "Importar ubigeos desde CSV",
         description = "Importa ubigeos desde un archivo CSV. Encabezado obligatorio: code,region,province,district"
