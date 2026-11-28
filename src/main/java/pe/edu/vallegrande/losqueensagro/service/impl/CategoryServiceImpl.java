@@ -7,6 +7,7 @@ import org.springframework.web.server.ResponseStatusException;
 import pe.edu.vallegrande.losqueensagro.model.Category;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.CategoryRepository;
 import pe.edu.vallegrande.losqueensagro.service.CategoryService;
+import pe.edu.vallegrande.losqueensagro.service.support.CsvContentReader;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -77,19 +78,7 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     public Mono<Integer> importFromCsv(org.springframework.http.codec.multipart.FilePart file) {
-        if (file == null || file.filename().isBlank()) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Debe seleccionar un archivo CSV"));
-        }
-        return file.content()
-                .reduce(new StringBuilder(), (content, buffer) -> {
-                    byte[] bytes = new byte[buffer.readableByteCount()];
-                    buffer.read(bytes);
-                    org.springframework.core.io.buffer.DataBufferUtils.release(buffer);
-                    content.append(new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
-                    return content;
-                })
-                .map(StringBuilder::toString)
+        return CsvContentReader.read(file)
                 .flatMapMany(this::parseCategories)
                 .concatMap(category -> categoryRepository.save(category))
                 .count()
@@ -114,9 +103,18 @@ public class CategoryServiceImpl implements CategoryService {
 
     private Category parseCategory(int lineNumber, String line) {
         String[] values = line.split(",", -1);
-        if (values.length != 4 || values[0].isBlank() || values[1].isBlank()) {
+        if (values.length != 4) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Datos inválidos en la línea " + lineNumber);
+                    HttpStatus.BAD_REQUEST,
+                    "La línea " + lineNumber + " debe contener 4 columnas");
+        }
+        if (values[0].isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El campo id es obligatorio en la línea " + lineNumber);
+        }
+        if (values[1].isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El campo name es obligatorio en la línea " + lineNumber);
         }
 
         return Category.builder()

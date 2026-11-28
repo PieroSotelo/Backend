@@ -86,28 +86,11 @@ public class PersonServiceImpl implements PersonService {
 
     @Override
     public Mono<Person> save(Person person) {
-        String email = safeTrim(person.getEmail());
-        String docNum = safeTrim(person.getDocumentNumber());
-        String phone = safeTrim(person.getPhone());
-
-        String geographicCode = safeTrim(person.getGeographicCode());
-
-        return validateGeographicCode(geographicCode)
-                .then(validateUniques(email, docNum, phone, null))
-                .then(Mono.defer(() -> {
-                    person.setGeographicCode(geographicCode);
-                    person.setEmail(email);
-                    person.setDocumentNumber(docNum);
-                    person.setPhone(phone);
-                    if (person.getPassword() != null && !person.getPassword().isBlank()) {
-                        person.setPassword(safeTrim(person.getPassword()));
-                    } else {
-                        person.setPassword(DEFAULT_PASSWORD);
-                    }
-                    person.setState(person.getState() == null ? ACTIVE_STATE : safeTrim(person.getState()));
-                    person.setCreatedDate(LocalDateTime.now());
-                    return personRepository.save(person);
-                }));
+        Person normalizedPerson = normalizePersonForCreate(person);
+        return validateGeographicCode(normalizedPerson.getGeographicCode())
+                .then(validateUniques(normalizedPerson.getEmail(), normalizedPerson.getDocumentNumber(),
+                        normalizedPerson.getPhone(), null))
+                .then(Mono.defer(() -> persistNewPerson(normalizedPerson)));
     }
 
     @Override
@@ -171,6 +154,27 @@ public class PersonServiceImpl implements PersonService {
                 ;
     }
 
+    private Person normalizePersonForCreate(Person person) {
+        person.setGeographicCode(safeTrim(person.getGeographicCode()));
+        person.setEmail(safeTrim(person.getEmail()));
+        person.setDocumentNumber(safeTrim(person.getDocumentNumber()));
+        person.setPhone(safeTrim(person.getPhone()));
+        person.setPassword(normalizeCreatePassword(person));
+        person.setState(person.getState() == null ? ACTIVE_STATE : safeTrim(person.getState()));
+        return person;
+    }
+
+    private String normalizeCreatePassword(Person person) {
+        return person.getPassword() == null || person.getPassword().isBlank()
+                ? DEFAULT_PASSWORD
+                : safeTrim(person.getPassword());
+    }
+
+    private Mono<Person> persistNewPerson(Person person) {
+        person.setCreatedDate(LocalDateTime.now());
+        return personRepository.save(person);
+    }
+
     @Override
     public Mono<Integer> importFromCsv(FilePart file) {
         return csvImportService.importFromCsv(file, this::save);
@@ -182,29 +186,40 @@ public class PersonServiceImpl implements PersonService {
     }
 
     private Set<String> readBundledGeographicCodes() throws IOException {
-        ClassPathResource resource = new ClassPathResource("csv/ubigeo.csv");
-        byte[] content;
-        if (!resource.exists()) {
-            // The project-root fallback supports source-checkout runs; packaged deployments use the classpath copy.
-            java.io.File file = new java.io.File("csv/ubigeo.csv");
-            if (!file.exists()) {
-                throw new IOException("No se encontró el archivo csv/ubigeo.csv");
-            }
-            content = java.nio.file.Files.readAllBytes(file.toPath());
-        } else {
+        byte[] content = readBundledCsvContent("csv/ubigeo.csv");
+        List<String> lines = parseGeographicCodeLines(content);
+        validateGeographicCodeHeader(lines);
+        return extractGeographicCodes(lines);
+    }
+
+    private byte[] readBundledCsvContent(String resourcePath) throws IOException {
+        ClassPathResource resource = new ClassPathResource(resourcePath);
+        if (resource.exists()) {
             try (var input = resource.getInputStream()) {
-                content = input.readAllBytes();
+                return input.readAllBytes();
             }
         }
+        java.io.File file = new java.io.File(resourcePath);
+        if (!file.exists()) {
+            throw new IOException("No se encontró el archivo " + resourcePath);
+        }
+        return java.nio.file.Files.readAllBytes(file.toPath());
+    }
 
-        List<String> lines = new String(content, StandardCharsets.UTF_8).lines()
+    private List<String> parseGeographicCodeLines(byte[] content) {
+        return new String(content, StandardCharsets.UTF_8).lines()
                 .map(String::trim)
                 .filter(line -> !line.isBlank())
                 .toList();
+    }
+
+    private void validateGeographicCodeHeader(List<String> lines) throws IOException {
         if (lines.isEmpty() || !GEOGRAPHIC_LOCATION_CSV_HEADER.equalsIgnoreCase(lines.getFirst())) {
             throw new IOException("El encabezado de csv/ubigeo.csv no es válido");
         }
+    }
 
+    private Set<String> extractGeographicCodes(List<String> lines) throws IOException {
         Set<String> codes = new HashSet<>();
         for (int i = 1; i < lines.size(); i++) {
             List<String> values = CsvLineParser.parseLine(lines.get(i));

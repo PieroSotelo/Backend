@@ -1,4 +1,4 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: aynara-nolazco-14-namespace
+  name: ase251s4-t03-backend-namespace

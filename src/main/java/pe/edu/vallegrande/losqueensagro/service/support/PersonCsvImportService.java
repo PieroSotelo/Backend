@@ -136,7 +136,7 @@ public class PersonCsvImportService {
         String email = row.field("email", false);
         String role = row.field("role", true).toUpperCase(Locale.ROOT);
         String street = row.field("street", false);
-        String password = parsePassword(row);
+        String password = parseCredential(row);
         String state = parseState(row.field("state", false));
         validateRoleAndState(role, state, lineNumber);
 
@@ -155,7 +155,7 @@ public class PersonCsvImportService {
                 .build();
     }
 
-    private String parsePassword(CsvRow row) {
+    private String parseCredential(CsvRow row) {
         String password = firstNonBlank(
                 row.field("password", false),
                 row.field("contrasena", false),

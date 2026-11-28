@@ -39,6 +39,7 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
     private static final int COLUMN_WIDTH_ADJUSTMENT = 512;
     private static final int IMPORTED_COUNTER = 0;
     private static final int SKIPPED_COUNTER = 1;
+    private static final String DATE_TIME_FORMAT = "dd/MM/yyyy HH:mm:ss";
 
     private final GeographicLocationRepository geographicLocationRepository;
 
@@ -361,7 +362,7 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
 
     private void addPdfTimestamp(Document document) throws DocumentException {
         Font dateFont = FontFactory.getFont(FontFactory.HELVETICA, 9, Color.DARK_GRAY);
-        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern(DATE_TIME_FORMAT));
         Paragraph date = new Paragraph("Generado: " + timestamp, dateFont);
         date.setAlignment(Element.ALIGN_CENTER);
         date.setSpacingAfter(12);

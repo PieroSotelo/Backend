@@ -1,8 +1,8 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: aynara-nolazco-14-configmap
-  namespace: aynara-nolazco-14-namespace
+  name: ase251s4-t03-backend-configmap
+  namespace: ase251s4-t03-backend-namespace
 data:
   MONGO_DATABASE: losqueensagro_db
   SERVER_PORT: "8081"

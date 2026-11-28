@@ -44,6 +44,7 @@ public class ProductServiceImpl implements ProductService {
 
     private static final String ACTIVE = "A";
     private static final String INACTIVE = "I";
+    private static final String ALL_STATES = "T";
     private static final int MIN_IMPORT_RECORDS = 10;
     private static final String CSV_HEADER = "category_id,supplier_id,name,description,media_unit,unit_price,quantity,expiration_date,state";
 
@@ -123,7 +124,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public Mono<String> exportToCsv() {
-        return exportToCsv("T");
+        return exportToCsv(ALL_STATES);
     }
 
     @Override
@@ -157,14 +158,14 @@ public class ProductServiceImpl implements ProductService {
 
     private Flux<Product> productsForExport(String state) {
         String normalizedState = normalizeExportState(state);
-        return "T".equals(normalizedState)
+        return ALL_STATES.equals(normalizedState)
                 ? productRepository.findAll()
                 : productRepository.findByState(normalizedState);
     }
 
     private String normalizeExportState(String state) {
-        String normalized = state == null ? "T" : state.trim().toUpperCase();
-        if (!"T".equals(normalized) && !ACTIVE.equals(normalized) && !INACTIVE.equals(normalized)) {
+        String normalized = state == null ? ALL_STATES : state.trim().toUpperCase();
+        if (!ALL_STATES.equals(normalized) && !ACTIVE.equals(normalized) && !INACTIVE.equals(normalized)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "El estado debe ser T (todos), A (activos) o I (inactivos)");
         }
@@ -345,7 +346,9 @@ public class ProductServiceImpl implements ProductService {
             throw exception;
         } catch (RuntimeException exception) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Datos inválidos en la línea " + lineNumber, exception);
+                    HttpStatus.BAD_REQUEST,
+                    "Datos inválidos en la línea " + lineNumber + ": " + exception.getMessage(),
+                    exception);
         }
     }
 

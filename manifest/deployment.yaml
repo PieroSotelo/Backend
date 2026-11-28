@@ -1,22 +1,22 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: aynara-nolazco-14-deployment
-  namespace: aynara-nolazco-14-namespace
+  name: ase251s4-t03-backend-deployment
+  namespace: ase251s4-t03-backend-namespace
   labels:
-    app: aynara-nolazco-14-deployment
+    app: ase251s4-t03-backend
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: aynara-nolazco-14-deployment
+      app: ase251s4-t03-backend
   template:
     metadata:
       labels:
-        app: aynara-nolazco-14-deployment
+        app: ase251s4-t03-backend
     spec:
       containers:
-        - name: aynara-nolazco-14-container
+        - name: ase251s4-t03-backend-container
           image: aynaranolazco/s5-springwebflux-mongodb:latest
           imagePullPolicy: Always
           ports:
@@ -25,9 +25,9 @@ spec:
               protocol: TCP
           envFrom:
             - configMapRef:
-                name: aynara-nolazco-14-configmap
+                name: ase251s4-t03-backend-configmap
             - secretRef:
-                name: aynara-nolazco-14-secret
+                name: ase251s4-t03-backend-secret
           readinessProbe:
             tcpSocket:
               port: http

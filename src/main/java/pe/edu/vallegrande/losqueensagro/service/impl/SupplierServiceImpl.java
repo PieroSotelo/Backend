@@ -38,6 +38,7 @@ public class SupplierServiceImpl implements SupplierService {
 
     private static final String ACTIVE   = "A";
     private static final String INACTIVE = "I";
+    private static final String ALL_STATES = "T";
 
     private static final String CSV_HEADER = "commercial_name,ruc,phone,email,address,ubigeo_code,state";
     private static final String CSV_HEADER_LEGACY = "commercial_name,ruc,phone,email,address,ubigeo_code";
@@ -50,6 +51,7 @@ public class SupplierServiceImpl implements SupplierService {
     private static final Color ALTERNATE_ROW_COLOR = new Color(232, 245, 240);
     private static final int FOOTER_OFFSET = 20;
     private static final int COLUMN_WIDTH_ADJUSTMENT = 512;
+    private static final String DATE_TIME_FORMAT = "dd/MM/yyyy HH:mm:ss";
 
     @Override
     public Flux<Supplier> findAll() {
@@ -134,7 +136,7 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public Mono<String> exportToCsv() {
-        return exportToCsv("T");
+        return exportToCsv(ALL_STATES);
     }
 
     @Override
@@ -152,7 +154,7 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public Mono<byte[]> exportToExcel() {
-        return exportToExcel("T");
+        return exportToExcel(ALL_STATES);
     }
 
     @Override
@@ -238,7 +240,7 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public Mono<byte[]> exportToPdf() {
-        return exportToPdf("T");
+        return exportToPdf(ALL_STATES);
     }
 
     @Override
@@ -251,14 +253,14 @@ public class SupplierServiceImpl implements SupplierService {
 
     private Flux<Supplier> suppliersForExport(String state) {
         String normalizedState = normalizeExportState(state);
-        return "T".equals(normalizedState)
+        return ALL_STATES.equals(normalizedState)
                 ? supplierRepository.findAll()
                 : supplierRepository.findByState(normalizedState);
     }
 
     private String normalizeExportState(String state) {
-        String normalized = state == null ? "T" : state.trim().toUpperCase();
-        if (!"T".equals(normalized) && !ACTIVE.equals(normalized) && !INACTIVE.equals(normalized)) {
+        String normalized = state == null ? ALL_STATES : state.trim().toUpperCase();
+        if (!ALL_STATES.equals(normalized) && !ACTIVE.equals(normalized) && !INACTIVE.equals(normalized)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "El estado debe ser T (todos), A (activos) o I (inactivos)");
         }
@@ -303,7 +305,7 @@ public class SupplierServiceImpl implements SupplierService {
 
     private void addPdfTimestamp(Document document) throws DocumentException {
         Font font = FontFactory.getFont(FontFactory.HELVETICA, 9, Color.DARK_GRAY);
-        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern(DATE_TIME_FORMAT));
         Paragraph date = new Paragraph("Generado: " + timestamp, font);
         date.setAlignment(Element.ALIGN_CENTER);
         date.setSpacingAfter(12);
@@ -411,7 +413,7 @@ public class SupplierServiceImpl implements SupplierService {
         } catch (RuntimeException e) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Datos invalidos en la linea " + lineNumber, e);
+                    "Datos inválidos en la línea " + lineNumber + ": " + e.getMessage(), e);
         }
     }
 
