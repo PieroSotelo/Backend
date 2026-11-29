@@ -15,6 +15,7 @@ import pe.edu.vallegrande.losqueensagro.model.GeographicLocation;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.GeographicLocationRepository;
 import pe.edu.vallegrande.losqueensagro.service.GeographicLocationService;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvLineParser;
+import pe.edu.vallegrande.losqueensagro.service.support.PdfReportSupport;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -23,7 +24,6 @@ import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,13 +35,12 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
     private static final String INACTIVE = "I";
 
     private static final String CSV_HEADER = "code,region,province,district";
-    private static final int FOOTER_OFFSET = 20;
     private static final int COLUMN_WIDTH_ADJUSTMENT = 512;
-    private static final int IMPORTED_COUNTER = 0;
-    private static final int SKIPPED_COUNTER = 1;
-    private static final String DATE_TIME_FORMAT = "dd/MM/yyyy HH:mm:ss";
+    private static final String UBIGEO_CODE_PATTERN = "^\\d{6}$";
+    private static final int REQUIRED_COLUMN_COUNT = 4;
 
     private final GeographicLocationRepository geographicLocationRepository;
+    private final PdfReportSupport pdfReportSupport;
 
     @Override
     public Flux<GeographicLocation> findAll() {
@@ -171,34 +170,55 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
     }
 
     private Mono<String> importGeographicLocations(List<GeographicLocation> geographicLocations) {
-        int[] counters = new int[2];
+        ImportCounters counters = new ImportCounters();
         return Flux.fromIterable(geographicLocations)
                 .concatMap(location -> geographicLocationRepository.existsByCode(location.getCode())
                         .flatMap(exists -> {
                             if (Boolean.TRUE.equals(exists)) {
-                                counters[SKIPPED_COUNTER]++;
+                                counters.skip();
                                 return Mono.just(false);
                             } else {
                                 return create(location)
-                                        .doOnSuccess(saved -> counters[IMPORTED_COUNTER]++)
+                                        .doOnSuccess(saved -> counters.importOne())
                                         .thenReturn(true);
                             }
                         }))
                 .then(Mono.fromCallable(() ->
-                        "Se importaron " + counters[0] + " ubigeos en MongoDB (" +
-                                counters[1] + " omitidos por ya existir)"));
+                        "Se importaron " + counters.imported() + " ubigeos en MongoDB (" +
+                                counters.skipped() + " omitidos por ya existir)"));
+    }
+
+    private static final class ImportCounters {
+        private int imported;
+        private int skipped;
+
+        private void importOne() {
+            imported++;
+        }
+
+        private void skip() {
+            skipped++;
+        }
+
+        private int imported() {
+            return imported;
+        }
+
+        private int skipped() {
+            return skipped;
+        }
     }
 
     private GeographicLocation parseGeographicLocation(int lineNumber, String line) {
         List<String> values = CsvLineParser.parseLine(line);
-        if (values.size() != 4) {
+        if (values.size() != REQUIRED_COLUMN_COUNT) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "La línea " + lineNumber + " debe contener 4 columnas");
         }
 
         String code = required(values.get(0), "code", lineNumber);
-        if (!code.matches("^\\d{6}$")) {
+        if (!code.matches(UBIGEO_CODE_PATTERN)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "El código de ubigeo en la línea " + lineNumber + " debe tener exactamente 6 dígitos");
@@ -326,47 +346,10 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
     }
 
     private byte[] buildPdf(List<GeographicLocation> geographicLocations) throws DocumentException {
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        Document document = new Document(PageSize.A4.rotate(), 36, 36, 54, 36);
-        configurePdfWriter(document, output);
-        document.open();
-        addPdfTitle(document);
-        addPdfTimestamp(document);
-        document.add(buildPdfTable(geographicLocations));
-        addPdfRecordCount(document, geographicLocations.size());
-        document.close();
-        return output.toByteArray();
-    }
-
-    private void configurePdfWriter(Document document, ByteArrayOutputStream output) throws DocumentException {
-        PdfWriter writer = PdfWriter.getInstance(document, output);
-        writer.setPageEvent(new PdfPageEventHelper() {
-            @Override
-            public void onEndPage(PdfWriter currentWriter, Document currentDocument) {
-                PdfContentByte content = currentWriter.getDirectContent();
-                Font footerFont = FontFactory.getFont(FontFactory.HELVETICA, 8, Color.GRAY);
-                Phrase footer = new Phrase("Página " + currentWriter.getPageNumber(), footerFont);
-                ColumnText.showTextAligned(content, Element.ALIGN_RIGHT, footer,
-                        currentDocument.right(), currentDocument.bottom() - FOOTER_OFFSET, 0);
-            }
-        });
-    }
-
-    private void addPdfTitle(Document document) throws DocumentException {
-        Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 14, new Color(15, 61, 46));
-        Paragraph title = new Paragraph("Los Queens Agro S.A.C. - Reporte de Ubigeos", titleFont);
-        title.setAlignment(Element.ALIGN_CENTER);
-        title.setSpacingAfter(4);
-        document.add(title);
-    }
-
-    private void addPdfTimestamp(Document document) throws DocumentException {
-        Font dateFont = FontFactory.getFont(FontFactory.HELVETICA, 9, Color.DARK_GRAY);
-        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern(DATE_TIME_FORMAT));
-        Paragraph date = new Paragraph("Generado: " + timestamp, dateFont);
-        date.setAlignment(Element.ALIGN_CENTER);
-        date.setSpacingAfter(12);
-        document.add(date);
+        return pdfReportSupport.render(
+                "Los Queens Agro S.A.C. - Reporte de Ubigeos",
+                geographicLocations.size(),
+                () -> buildPdfTable(geographicLocations));
     }
 
     private PdfPTable buildPdfTable(List<GeographicLocation> geographicLocations) throws DocumentException {
@@ -410,13 +393,6 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
             cell.setPadding(4);
             table.addCell(cell);
         }
-    }
-
-    private void addPdfRecordCount(Document document, int count) throws DocumentException {
-        Font font = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9, Color.DARK_GRAY);
-        Paragraph total = new Paragraph("\nTotal de registros: " + count, font);
-        total.setAlignment(Element.ALIGN_RIGHT);
-        document.add(total);
     }
 
     private static final String[] PDF_HEADERS = {"Código", "Región", "Provincia", "Distrito", "Estado"};

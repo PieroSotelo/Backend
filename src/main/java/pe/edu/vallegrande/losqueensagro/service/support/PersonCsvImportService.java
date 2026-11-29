@@ -6,6 +6,7 @@ import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import pe.edu.vallegrande.losqueensagro.model.Person;
+import pe.edu.vallegrande.losqueensagro.model.PersonRole;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -25,7 +26,6 @@ public class PersonCsvImportService {
     private static final String DEFAULT_PASSWORD = "123456";
     private static final String ACTIVE_STATE = "A";
     private static final String INACTIVE_STATE = "I";
-    private static final List<String> VALID_ROLES = List.of("ADM", "VEN", "ALM", "CLI");
     private static final List<String> IMPORT_HEADERS = List.of(
             "ubigeoCode", "name", "lastName", "documentType", "documentNumber",
             "phone", "email", "role", "street", "password", "state");
@@ -127,30 +127,24 @@ public class PersonCsvImportService {
 
     private Person parsePerson(int lineNumber, String line, Map<String, Integer> columnIndexes) {
         CsvRow row = new CsvRow(CsvLineParser.parseLine(line), columnIndexes, lineNumber);
-        String geographicCode = row.field("ubigeocode", true);
-        String name = row.field("name", true);
-        String lastName = row.field("lastname", true);
-        String documentType = row.field("documenttype", true);
-        String documentNumber = row.field("documentnumber", true);
-        String phone = row.field("phone", false);
-        String email = row.field("email", false);
         String role = row.field("role", true).toUpperCase(Locale.ROOT);
-        String street = row.field("street", false);
-        String password = parseCredential(row);
         String state = parseState(row.field("state", false));
         validateRoleAndState(role, state, lineNumber);
+        return buildPerson(row, role, state);
+    }
 
+    private Person buildPerson(CsvRow row, String role, String state) {
         return Person.builder()
-                .geographicCode(geographicCode)
-                .name(name)
-                .lastName(lastName)
-                .documentType(documentType)
-                .documentNumber(documentNumber)
-                .phone(emptyToNull(phone))
-                .email(emptyToNull(email))
+                .geographicCode(row.field("ubigeocode", true))
+                .name(row.field("name", true))
+                .lastName(row.field("lastname", true))
+                .documentType(row.field("documenttype", true))
+                .documentNumber(row.field("documentnumber", true))
+                .phone(emptyToNull(row.field("phone", false)))
+                .email(emptyToNull(row.field("email", false)))
                 .role(role)
-                .street(emptyToNull(street))
-                .password(password)
+                .street(emptyToNull(row.field("street", false)))
+                .password(parseCredential(row))
                 .state(state)
                 .build();
     }
@@ -171,10 +165,20 @@ public class PersonCsvImportService {
     }
 
     private void validateRoleAndState(String role, String state, int lineNumber) {
-        if (!VALID_ROLES.contains(role)
-                || (!ACTIVE_STATE.equals(state) && !INACTIVE_STATE.equals(state))) {
+        boolean validRole = isValidRole(role);
+        boolean validState = ACTIVE_STATE.equals(state) || INACTIVE_STATE.equals(state);
+        if (!validRole || !validState) {
             throw badRequest("Datos inválidos en la línea " + lineNumber
                     + ". El rol debe ser ADM, VEN, ALM o CLI y el estado A o I");
+        }
+    }
+
+    private boolean isValidRole(String role) {
+        try {
+            PersonRole.fromCode(role);
+            return true;
+        } catch (IllegalArgumentException exception) {
+            return false;
         }
     }
 

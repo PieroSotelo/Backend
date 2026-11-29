@@ -1,10 +1,6 @@
 package pe.edu.vallegrande.losqueensagro.service.impl;
 
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
-import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import pe.edu.vallegrande.losqueensagro.model.Product;
@@ -14,15 +10,12 @@ import pe.edu.vallegrande.losqueensagro.repository.mongo.SupplierRepository;
 import pe.edu.vallegrande.losqueensagro.service.ProductService;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvContentReader;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvLineParser;
+import pe.edu.vallegrande.losqueensagro.service.support.ProductReportExporter;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -33,13 +26,16 @@ public class ProductServiceImpl implements ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final SupplierRepository supplierRepository;
+    private final ProductReportExporter productReportExporter;
 
     public ProductServiceImpl(ProductRepository productRepository,
                               CategoryRepository categoryRepository,
-                              SupplierRepository supplierRepository) {
+                              SupplierRepository supplierRepository,
+                              ProductReportExporter productReportExporter) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.supplierRepository = supplierRepository;
+        this.productReportExporter = productReportExporter;
     }
 
     private static final String ACTIVE = "A";
@@ -144,7 +140,7 @@ public class ProductServiceImpl implements ProductService {
     public Mono<byte[]> exportToExcel(String state) {
         return productsForExport(state)
                 .collectList()
-                .flatMap(products -> Mono.fromCallable(() -> buildExcel(products))
+                .flatMap(products -> Mono.fromCallable(() -> productReportExporter.toExcel(products))
                         .subscribeOn(Schedulers.boundedElastic()));
     }
 
@@ -152,7 +148,7 @@ public class ProductServiceImpl implements ProductService {
     public Mono<byte[]> exportToPdf(String state) {
         return productsForExport(state)
                 .collectList()
-                .flatMap(products -> Mono.fromCallable(() -> buildPdf(products))
+                .flatMap(products -> Mono.fromCallable(() -> productReportExporter.toPdf(products))
                         .subscribeOn(Schedulers.boundedElastic()));
     }
 
@@ -170,103 +166,6 @@ public class ProductServiceImpl implements ProductService {
                     HttpStatus.BAD_REQUEST, "El estado debe ser T (todos), A (activos) o I (inactivos)");
         }
         return normalized;
-    }
-
-    private byte[] buildExcel(List<Product> products) throws Exception {
-        try (XSSFWorkbook workbook = new XSSFWorkbook();
-             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            var sheet = workbook.createSheet("Productos");
-            writeExcelHeader(sheet);
-            writeExcelRows(sheet, products);
-            autoSizeExcelColumns(sheet);
-            workbook.write(output);
-            return output.toByteArray();
-        }
-    }
-
-    private void writeExcelHeader(org.apache.poi.ss.usermodel.Sheet sheet) {
-        Row header = sheet.createRow(0);
-        String[] columns = CSV_HEADER.split(",");
-        for (int index = 0; index < columns.length; index++) {
-            header.createCell(index).setCellValue(columns[index]);
-        }
-    }
-
-    private void writeExcelRows(org.apache.poi.ss.usermodel.Sheet sheet, List<Product> products) {
-        for (int rowIndex = 0; rowIndex < products.size(); rowIndex++) {
-            Product product = products.get(rowIndex);
-            Row row = sheet.createRow(rowIndex + 1);
-            String[] values = toCsvValues(product);
-            for (int columnIndex = 0; columnIndex < values.length; columnIndex++) {
-                row.createCell(columnIndex).setCellValue(values[columnIndex]);
-            }
-        }
-    }
-
-    private void autoSizeExcelColumns(org.apache.poi.ss.usermodel.Sheet sheet) {
-        String[] columns = CSV_HEADER.split(",");
-        for (int index = 0; index < columns.length; index++) {
-            sheet.autoSizeColumn(index);
-        }
-    }
-
-    private byte[] buildPdf(List<Product> products) throws Exception {
-        try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            String html = buildProductReportHtml(products);
-            new com.openhtmltopdf.pdfboxout.PdfRendererBuilder()
-                    .useFastMode()
-                    .withHtmlContent(html, null)
-                    .toStream(output)
-                    .run();
-            return output.toByteArray();
-        }
-    }
-
-    private String buildProductReportHtml(List<Product> products) throws IOException {
-        String template = new ClassPathResource("template/product.html")
-                .getContentAsString(StandardCharsets.UTF_8);
-        StringBuilder rows = new StringBuilder();
-        for (Product product : products) {
-            boolean inactive = INACTIVE.equalsIgnoreCase(product.getState());
-            rows.append("<tr>")
-                    .append("<td>").append(escapeHtml(value(product.getName()))).append("</td>")
-                    .append("<td>").append(escapeHtml(value(product.getDescription()))).append("</td>")
-                    .append("<td>").append(escapeHtml(value(product.getMediaUnit()))).append("</td>")
-                    .append("<td class=\"numeric\">").append(escapeHtml(value(product.getUnitPrice()))).append("</td>")
-                    .append("<td class=\"numeric\">").append(escapeHtml(value(product.getQuantity()))).append("</td>")
-                    .append("<td>").append(escapeHtml(value(product.getExpirationDate()))).append("</td>")
-                    .append("<td class=\"")
-                    .append(inactive ? "estado-inactivo" : "estado-activo")
-                    .append("\">")
-                    .append(inactive ? "I" : "A")
-                    .append("</td>")
-                    .append("</tr>");
-        }
-        return template
-                .replace("{{generatedAt}}", escapeHtml(LocalDateTime.now().format(
-                        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))))
-                .replace("{{total}}", Integer.toString(products.size()))
-                .replace("{{rows}}", rows.toString());
-    }
-
-    private String escapeHtml(String text) {
-        return value(text).replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-
-    private String[] toCsvValues(Product product) {
-        return new String[] {
-                value(product.getCategoryId()), value(product.getSupplierId()), value(product.getName()),
-                value(product.getDescription()), value(product.getMediaUnit()), value(product.getUnitPrice()),
-                value(product.getQuantity()), value(product.getExpirationDate()), value(product.getState())
-        };
-    }
-
-    private String value(Object value) {
-        return value == null ? "" : value.toString();
     }
 
     private Mono<Void> validateReferences(Product product) {
