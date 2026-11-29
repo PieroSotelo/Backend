@@ -41,6 +41,7 @@ public class ProductServiceImpl implements ProductService {
     private static final String ACTIVE = "A";
     private static final String INACTIVE = "I";
     private static final String ALL_STATES = "T";
+    // A minimum protects bulk imports from accidentally creating incomplete catalogs.
     private static final int MIN_IMPORT_RECORDS = 10;
     private static final String CSV_HEADER = "category_id,supplier_id,name,description,media_unit,unit_price,quantity,expiration_date,state";
 

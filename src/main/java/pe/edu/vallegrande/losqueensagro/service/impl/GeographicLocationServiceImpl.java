@@ -16,6 +16,7 @@ import pe.edu.vallegrande.losqueensagro.repository.mongo.GeographicLocationRepos
 import pe.edu.vallegrande.losqueensagro.service.GeographicLocationService;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvLineParser;
 import pe.edu.vallegrande.losqueensagro.service.support.PdfReportSupport;
+import pe.edu.vallegrande.losqueensagro.service.support.CsvContentReader;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -38,6 +39,9 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
     private static final int COLUMN_WIDTH_ADJUSTMENT = 512;
     private static final String UBIGEO_CODE_PATTERN = "^\\d{6}$";
     private static final int REQUIRED_COLUMN_COUNT = 4;
+    private static final int CSV_HEADER_LINE_INDEX = 0;
+    private static final int FIRST_DATA_LINE_INDEX = 1;
+    private static final int CSV_LINE_NUMBER_OFFSET = 1;
 
     private final GeographicLocationRepository geographicLocationRepository;
     private final PdfReportSupport pdfReportSupport;
@@ -119,19 +123,7 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
 
     @Override
     public Mono<String> importFromCsv(FilePart file) {
-        if (file == null || file.filename().isBlank()) {
-            return Mono.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Debe seleccionar un archivo CSV"));
-        }
-        return file.content()
-                .reduce(new StringBuilder(), (sb, buffer) -> {
-                    byte[] bytes = new byte[buffer.readableByteCount()];
-                    buffer.read(bytes);
-                    org.springframework.core.io.buffer.DataBufferUtils.release(buffer);
-                    sb.append(new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
-                    return sb;
-                })
-                .map(StringBuilder::toString)
+        return CsvContentReader.read(file)
                 .flatMap(this::parseAndImportGeographicLocations);
     }
 
@@ -163,8 +155,9 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
 
     private List<GeographicLocation> parseGeographicLocations(List<String> lines) {
         List<GeographicLocation> geographicLocations = new ArrayList<>(lines.size() - 1);
-        for (int i = 1; i < lines.size(); i++) {
-            geographicLocations.add(parseGeographicLocation(i + 1, lines.get(i)));
+        for (int index = FIRST_DATA_LINE_INDEX; index < lines.size(); index++) {
+            geographicLocations.add(parseGeographicLocation(
+                    index + CSV_LINE_NUMBER_OFFSET, lines.get(index)));
         }
         return geographicLocations;
     }
@@ -245,13 +238,13 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
                 });
     }
 
-    private String toCsvRow(GeographicLocation u) {
+    private String toCsvRow(GeographicLocation location) {
         return String.join(",",
-                csvValue(u.getCode()),
-                csvValue(u.getRegion()),
-                csvValue(u.getProvince()),
-                csvValue(u.getDistrict()),
-                csvValue(u.getState()));
+                csvValue(location.getCode()),
+                csvValue(location.getRegion()),
+                csvValue(location.getProvince()),
+                csvValue(location.getDistrict()),
+                csvValue(location.getState()));
     }
 
     @Override

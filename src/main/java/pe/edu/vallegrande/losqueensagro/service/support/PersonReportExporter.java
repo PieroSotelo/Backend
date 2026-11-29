@@ -1,7 +1,6 @@
 package pe.edu.vallegrande.losqueensagro.service.support;
 
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
@@ -11,6 +10,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import pe.edu.vallegrande.losqueensagro.model.Person;
+import pe.edu.vallegrande.losqueensagro.service.exception.ReportGenerationException;
+import lombok.RequiredArgsConstructor;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -19,13 +20,16 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
-@Slf4j
 @Component
+@RequiredArgsConstructor
 public class PersonReportExporter {
 
     private static final String[] EXPORT_HEADERS = {
             "NOMBRE", "APELLIDO", "DOCUMENTO", "CORREO", "ROL", "ESTADO"
     };
+    private static final String GENERATED_AT_FORMAT = "dd/MM/yyyy HH:mm";
+
+    private final HtmlReportSupport htmlReportSupport;
 
     public byte[] toExcel(List<Person> people) throws IOException {
         try (XSSFWorkbook workbook = new XSSFWorkbook();
@@ -39,7 +43,7 @@ public class PersonReportExporter {
         }
     }
 
-    public byte[] toPdf(List<Person> people) throws Exception {
+    public byte[] toPdf(List<Person> people) {
         try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             new PdfRendererBuilder()
                     .useFastMode()
@@ -47,9 +51,8 @@ public class PersonReportExporter {
                     .toStream(output)
                     .run();
             return output.toByteArray();
-        } catch (Exception exception) {
-            log.error("No se pudo generar el PDF de personas", exception);
-            throw exception;
+        } catch (IOException | RuntimeException exception) {
+            throw new ReportGenerationException("PDF de personas", exception);
         }
     }
 
@@ -75,12 +78,12 @@ public class PersonReportExporter {
         for (int index = 0; index < people.size(); index++) {
             Person person = people.get(index);
             Row row = sheet.createRow(index + 1);
-            row.createCell(0).setCellValue(text(person.getName()));
-            row.createCell(1).setCellValue(text(person.getLastName()));
-            row.createCell(2).setCellValue(text(person.getDocumentType()) + " "
-                    + text(person.getDocumentNumber()));
-            row.createCell(3).setCellValue(text(person.getEmail()));
-            row.createCell(4).setCellValue(text(person.getRole()));
+            row.createCell(0).setCellValue(htmlReportSupport.text(person.getName()));
+            row.createCell(1).setCellValue(htmlReportSupport.text(person.getLastName()));
+            row.createCell(2).setCellValue(htmlReportSupport.text(person.getDocumentType()) + " "
+                    + htmlReportSupport.text(person.getDocumentNumber()));
+            row.createCell(3).setCellValue(htmlReportSupport.text(person.getEmail()));
+            row.createCell(4).setCellValue(htmlReportSupport.text(person.getRole()));
             row.createCell(5).setCellValue(
                     "I".equalsIgnoreCase(person.getState()) ? "INACTIVO" : "ACTIVO");
         }
@@ -98,43 +101,23 @@ public class PersonReportExporter {
         StringBuilder rows = new StringBuilder();
         for (Person person : people) {
             rows.append("<tr>")
-                    .append(tableCell(person.getName()))
-                    .append(tableCell(person.getLastName()))
-                    .append(tableCell(text(person.getDocumentType()) + " "
-                            + text(person.getDocumentNumber())))
-                    .append(tableCell(person.getEmail()))
-                    .append(tableCell(person.getRole()))
-                    .append(tableCellWithClass(
+                    .append(htmlReportSupport.tableCell(person.getName()))
+                    .append(htmlReportSupport.tableCell(person.getLastName()))
+                    .append(htmlReportSupport.tableCell(
+                            htmlReportSupport.text(person.getDocumentType()) + " "
+                            + htmlReportSupport.text(person.getDocumentNumber())))
+                    .append(htmlReportSupport.tableCell(person.getEmail()))
+                    .append(htmlReportSupport.tableCell(person.getRole()))
+                    .append(htmlReportSupport.tableCell(
                             "I".equalsIgnoreCase(person.getState()) ? "INACTIVO" : "ACTIVO",
                             "I".equalsIgnoreCase(person.getState())
                                     ? "estado-inactivo" : "estado-activo"))
                     .append("</tr>");
         }
         return template
-                .replace("{{generatedAt}}", escapeHtml(LocalDateTime.now().format(
-                        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))))
+                .replace("{{generatedAt}}", htmlReportSupport.escapeHtml(LocalDateTime.now().format(
+                        DateTimeFormatter.ofPattern(GENERATED_AT_FORMAT))))
                 .replace("{{total}}", Integer.toString(people.size()))
                 .replace("{{rows}}", rows.toString());
-    }
-
-    private String tableCell(String value) {
-        return tableCellWithClass(text(value), "");
-    }
-
-    private String tableCellWithClass(String value, String cssClass) {
-        return "<td" + (cssClass.isEmpty() ? "" : " class=\"" + cssClass + "\"") + ">"
-                + escapeHtml(value) + "</td>";
-    }
-
-    private String escapeHtml(String value) {
-        return text(value).replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-
-    private String text(String value) {
-        return value == null ? "" : value;
     }
 }

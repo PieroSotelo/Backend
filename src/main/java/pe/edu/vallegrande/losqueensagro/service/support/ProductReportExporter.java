@@ -5,6 +5,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import pe.edu.vallegrande.losqueensagro.model.Product;
+import pe.edu.vallegrande.losqueensagro.service.exception.ReportGenerationException;
+import lombok.RequiredArgsConstructor;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -14,6 +16,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Component
+@RequiredArgsConstructor
 public class ProductReportExporter {
 
     private static final String[] EXPORT_HEADERS = {
@@ -21,6 +24,7 @@ public class ProductReportExporter {
             "unit_price", "quantity", "expiration_date", "state"
     };
     private static final String GENERATED_AT_FORMAT = "dd/MM/yyyy HH:mm";
+    private final HtmlReportSupport htmlReportSupport;
 
     public byte[] toExcel(List<Product> products) throws IOException {
         try (XSSFWorkbook workbook = new XSSFWorkbook();
@@ -34,7 +38,7 @@ public class ProductReportExporter {
         }
     }
 
-    public byte[] toPdf(List<Product> products) throws Exception {
+    public byte[] toPdf(List<Product> products) {
         try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             new com.openhtmltopdf.pdfboxout.PdfRendererBuilder()
                     .useFastMode()
@@ -42,6 +46,8 @@ public class ProductReportExporter {
                     .toStream(output)
                     .run();
             return output.toByteArray();
+        } catch (IOException | RuntimeException exception) {
+            throw new ReportGenerationException("PDF de productos", exception);
         }
     }
 
@@ -72,7 +78,7 @@ public class ProductReportExporter {
         String template = new ClassPathResource("template/product.html")
                 .getContentAsString(StandardCharsets.UTF_8);
         return template
-                .replace("{{generatedAt}}", escapeHtml(LocalDateTime.now().format(
+                .replace("{{generatedAt}}", htmlReportSupport.escapeHtml(LocalDateTime.now().format(
                         DateTimeFormatter.ofPattern(GENERATED_AT_FORMAT))))
                 .replace("{{total}}", Integer.toString(products.size()))
                 .replace("{{rows}}", buildRows(products));
@@ -89,43 +95,28 @@ public class ProductReportExporter {
     private String buildRow(Product product) {
         boolean inactive = "I".equalsIgnoreCase(product.getState());
         return "<tr>"
-                .concat(tableCell(product.getName()))
-                .concat(tableCell(product.getDescription()))
-                .concat(tableCell(product.getMediaUnit()))
-                .concat(tableCell(text(product.getUnitPrice()), "numeric"))
-                .concat(tableCell(text(product.getQuantity()), "numeric"))
-                .concat(tableCell(text(product.getExpirationDate())))
-                .concat(tableCell(inactive ? "I" : "A",
+                .concat(htmlReportSupport.tableCell(product.getName()))
+                .concat(htmlReportSupport.tableCell(product.getDescription()))
+                .concat(htmlReportSupport.tableCell(product.getMediaUnit()))
+                .concat(htmlReportSupport.tableCell(htmlReportSupport.text(product.getUnitPrice()), "numeric"))
+                .concat(htmlReportSupport.tableCell(htmlReportSupport.text(product.getQuantity()), "numeric"))
+                .concat(htmlReportSupport.tableCell(htmlReportSupport.text(product.getExpirationDate())))
+                .concat(htmlReportSupport.tableCell(inactive ? "I" : "A",
                         inactive ? "estado-inactivo" : "estado-activo"))
                 .concat("</tr>");
     }
 
-    private String tableCell(String value) {
-        return tableCell(value, "");
-    }
-
-    private String tableCell(String value, String cssClass) {
-        String classAttribute = cssClass.isBlank() ? "" : " class=\"" + cssClass + "\"";
-        return "<td" + classAttribute + ">" + escapeHtml(value) + "</td>";
-    }
-
     private String[] toCsvValues(Product product) {
         return new String[] {
-                text(product.getCategoryId()), text(product.getSupplierId()), text(product.getName()),
-                text(product.getDescription()), text(product.getMediaUnit()), text(product.getUnitPrice()),
-                text(product.getQuantity()), text(product.getExpirationDate()), text(product.getState())
+                htmlReportSupport.text(product.getCategoryId()),
+                htmlReportSupport.text(product.getSupplierId()),
+                htmlReportSupport.text(product.getName()),
+                htmlReportSupport.text(product.getDescription()),
+                htmlReportSupport.text(product.getMediaUnit()),
+                htmlReportSupport.text(product.getUnitPrice()),
+                htmlReportSupport.text(product.getQuantity()),
+                htmlReportSupport.text(product.getExpirationDate()),
+                htmlReportSupport.text(product.getState())
         };
-    }
-
-    private String escapeHtml(String text) {
-        return text(text).replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-
-    private String text(Object value) {
-        return value == null ? "" : value.toString();
     }
 }

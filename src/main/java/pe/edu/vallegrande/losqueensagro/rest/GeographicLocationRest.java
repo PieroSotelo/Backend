@@ -18,7 +18,7 @@ import reactor.core.publisher.Mono;
 
 @CrossOrigin(origins = "*")
 @RestController
-@RequestMapping("/api/ubigeo")
+@RequestMapping("/api/geographic-locations")
 @Tag(name = "ubigeo-controller", description = "Endpoints de consulta de ubigeos")
 @RequiredArgsConstructor
 public class GeographicLocationRest {

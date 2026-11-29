@@ -1,6 +1,3 @@
-# kubectl create namespace aynara-nolazco-14-namespace (COMANDO)
-# kubectl apply -f aynara-nolazco-14-namespace.yml (yml)
-# kubectl delete -f aynara-nolazco-14-namespace.yml (yml)
 apiVersion: v1
 kind: Namespace
 metadata:

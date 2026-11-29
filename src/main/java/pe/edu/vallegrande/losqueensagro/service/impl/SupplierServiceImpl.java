@@ -240,15 +240,15 @@ public class SupplierServiceImpl implements SupplierService {
         return value;
     }
 
-    private String toCsvRow(Supplier s) {
+    private String toCsvRow(Supplier supplier) {
         return String.join(",",
-                csvValue(s.getCommercialName()),
-                csvValue(s.getRuc()),
-                csvValue(s.getPhone()),
-                csvValue(s.getEmail()),
-                csvValue(s.getAddress()),
-                csvValue(s.getGeographicCode()),
-                csvValue(s.getState()));
+                csvValue(supplier.getCommercialName()),
+                csvValue(supplier.getRuc()),
+                csvValue(supplier.getPhone()),
+                csvValue(supplier.getEmail()),
+                csvValue(supplier.getAddress()),
+                csvValue(supplier.getGeographicCode()),
+                csvValue(supplier.getState()));
     }
 
     private String csvValue(Object value) {

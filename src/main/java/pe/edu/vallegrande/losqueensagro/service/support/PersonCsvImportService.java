@@ -70,7 +70,10 @@ public class PersonCsvImportService {
             }
         }
 
-        // The filesystem fallback supports running from a source checkout where CSV files are not packaged.
+        /*
+         * The source-checkout fallback is necessary because CSV files are outside the
+         * packaged application resources during direct execution from an IDE.
+         */
         java.io.File file = new java.io.File("csv/person.csv");
         if (!file.exists()) {
             throw new IOException("No se encontró el archivo csv/person.csv");

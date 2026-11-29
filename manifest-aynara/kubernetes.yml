@@ -1,25 +1,12 @@
-# Guía de comandos para levantar y probar el backend en Minikube.
-# Ejecutar los comandos desde la raíz del repositorio.
-
-# 1) Verificar e iniciar Minikube si hace falta.
 minikube status
 minikube start
-
-# SQL Server debe aceptar conexiones desde Minikube por el puerto 1433.
-# El Secret existente configura el host y las credenciales de las bases de datos.
-
-# 2) Crear el namespace, Secret y ConfigMap.
 kubectl apply -f manifest/namespace.yaml
 kubectl apply -f manifest-aynara/aynara-nolazco-14-secret.yml
 kubectl apply -f manifest/configmap.yaml
-
-# 3) Aplicar el Deployment y el Service.
 kubectl apply -f manifest/deployment.yaml
 kubectl apply -f manifest/service.yaml
 kubectl rollout status deployment/aynara-nolazco-14-deployment \
   -n aynara-nolazco-14-namespace --timeout=120s
-
-# 4) Inspeccionar recursos y Pods.
 kubectl get all,secrets,configmaps -n aynara-nolazco-14-namespace
 kubectl get pods -n aynara-nolazco-14-namespace
 kubectl wait --for=condition=Ready pod \
@@ -27,8 +14,6 @@ kubectl wait --for=condition=Ready pod \
   -n aynara-nolazco-14-namespace --timeout=120s
 kubectl logs deploy/aynara-nolazco-14-deployment \
   -n aynara-nolazco-14-namespace --tail=200
-
-# 5) Mantener este comando activo y probar Swagger desde otra terminal.
 kubectl port-forward service/aynara-nolazco-14-service 8081:30002 \
   -n aynara-nolazco-14-namespace
 curl http://localhost:8081/swagger-ui.html
