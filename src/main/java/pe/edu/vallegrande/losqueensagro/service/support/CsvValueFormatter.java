@@ -1,5 +1,8 @@
 package pe.edu.vallegrande.losqueensagro.service.support;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public final class CsvValueFormatter {
 
     private static final char QUOTE = '"';
@@ -18,6 +21,13 @@ public final class CsvValueFormatter {
             return "\"" + text.replace("\"", "\"\"") + "\"";
         }
         return text;
+    }
+
+    public static String buildCsv(String header, List<String> rows) {
+        List<String> lines = new ArrayList<>(rows.size() + 1);
+        lines.add(header);
+        lines.addAll(rows);
+        return String.join("\n", lines) + "\n";
     }
 
     private static boolean requiresQuotes(String text) {

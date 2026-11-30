@@ -12,13 +12,13 @@ import pe.edu.vallegrande.losqueensagro.service.SupplierService;
 import pe.edu.vallegrande.losqueensagro.service.support.LifecycleTransitionSupport;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvContentReader;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvLineParser;
+import pe.edu.vallegrande.losqueensagro.service.support.CsvValueFormatter;
 import pe.edu.vallegrande.losqueensagro.service.support.SupplierReportExporter;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -35,6 +35,8 @@ public class SupplierServiceImpl implements SupplierService {
 
     private static final String CSV_HEADER = "commercial_name,ruc,phone,email,address,ubigeo_code,state";
     private static final String CSV_HEADER_LEGACY = "commercial_name,ruc,phone,email,address,ubigeo_code";
+    private static final int FIRST_DATA_ROW_INDEX = 1;
+    private static final int CSV_LINE_NUMBER_OFFSET = 2;
 
     @Override
     public Flux<Supplier> findAll() {
@@ -125,12 +127,7 @@ public class SupplierServiceImpl implements SupplierService {
         return suppliersForExport(state)
                 .map(this::toCsvRow)
                 .collectList()
-                .map(rows -> {
-                    List<String> lines = new ArrayList<>(rows.size() + 1);
-                    lines.add(CSV_HEADER);
-                    lines.addAll(rows);
-                    return String.join("\n", lines) + "\n";
-                });
+                .map(rows -> CsvValueFormatter.buildCsv(CSV_HEADER, rows));
     }
 
     @Override
@@ -193,10 +190,11 @@ public class SupplierServiceImpl implements SupplierService {
                     "El encabezado debe ser: " + CSV_HEADER));
         }
 
-        return Flux.fromIterable(lines.subList(1, lines.size()))
+        return Flux.fromIterable(lines.subList(FIRST_DATA_ROW_INDEX, lines.size()))
                 .index()
                 .map(entry -> parseSupplier(
-                        entry.getT1().intValue() + 2, entry.getT2()));
+                        entry.getT1().intValue() + CSV_LINE_NUMBER_OFFSET,
+                        entry.getT2()));
     }
 
     private Supplier parseSupplier(int lineNumber, String line) {
@@ -241,22 +239,13 @@ public class SupplierServiceImpl implements SupplierService {
 
     private String toCsvRow(Supplier supplier) {
         return String.join(",",
-                csvValue(supplier.getCommercialName()),
-                csvValue(supplier.getRuc()),
-                csvValue(supplier.getPhone()),
-                csvValue(supplier.getEmail()),
-                csvValue(supplier.getAddress()),
-                csvValue(supplier.getGeographicCode()),
-                csvValue(supplier.getState()));
-    }
-
-    private String csvValue(Object value) {
-        if (value == null) return "";
-        String text = value.toString();
-        if (text.contains(",") || text.contains("\"") || text.contains("\n")) {
-            return "\"" + text.replace("\"", "\"\"") + "\"";
-        }
-        return text;
+                CsvValueFormatter.format(supplier.getCommercialName()),
+                CsvValueFormatter.format(supplier.getRuc()),
+                CsvValueFormatter.format(supplier.getPhone()),
+                CsvValueFormatter.format(supplier.getEmail()),
+                CsvValueFormatter.format(supplier.getAddress()),
+                CsvValueFormatter.format(supplier.getGeographicCode()),
+                CsvValueFormatter.format(supplier.getState()));
     }
 
 

@@ -27,7 +27,6 @@ import reactor.core.scheduler.Schedulers;
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 
 @Component
@@ -41,6 +40,7 @@ public class GeographicLocationReportExporter {
             {"Código", "Región", "Provincia", "Distrito", "Estado"};
     private static final int FIRST_ROW = 0;
     private static final int FIRST_COLUMN = 0;
+    private static final int FIRST_DATA_ROW_INDEX = 1;
     private static final int COLUMN_WIDTH_ADJUSTMENT = 512;
     private static final int CODE_COLUMN = 0;
     private static final int REGION_COLUMN = 1;
@@ -65,10 +65,7 @@ public class GeographicLocationReportExporter {
     }
 
     private String assembleCsv(List<String> rows) {
-        List<String> lines = new ArrayList<>(rows.size() + 1);
-        lines.add(CSV_HEADER);
-        lines.addAll(rows);
-        return String.join("\n", lines) + "\n";
+        return CsvValueFormatter.buildCsv(CSV_HEADER, rows);
     }
 
     private String toCsvRow(GeographicLocation location) {
@@ -90,15 +87,25 @@ public class GeographicLocationReportExporter {
     private byte[] buildExcel(List<GeographicLocation> locations) throws IOException {
         try (XSSFWorkbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            Sheet sheet = workbook.createSheet("Ubigeos");
+            Sheet sheet = prepareExcelSheet(workbook);
             XSSFCellStyle headerStyle = createHeaderStyle(workbook);
             XSSFCellStyle bodyStyle = createBodyStyle(workbook);
             writeHeader(sheet, headerStyle);
             writeRows(sheet, locations, bodyStyle);
             resizeColumns(sheet);
-            workbook.write(output);
-            return output.toByteArray();
+            return writeWorkbook(workbook, output);
         }
+    }
+
+    private Sheet prepareExcelSheet(XSSFWorkbook workbook) {
+        return workbook.createSheet("Ubigeos");
+    }
+
+    private byte[] writeWorkbook(
+            XSSFWorkbook workbook,
+            ByteArrayOutputStream output) throws IOException {
+        workbook.write(output);
+        return output.toByteArray();
     }
 
     private XSSFCellStyle createHeaderStyle(XSSFWorkbook workbook) {
@@ -139,7 +146,7 @@ public class GeographicLocationReportExporter {
             Sheet sheet,
             List<GeographicLocation> locations,
             XSSFCellStyle style) {
-        int rowIndex = 1;
+        int rowIndex = FIRST_DATA_ROW_INDEX;
         for (GeographicLocation location : locations) {
             Row row = sheet.createRow(rowIndex++);
             writeCell(row, CODE_COLUMN, location.getCode(), style);

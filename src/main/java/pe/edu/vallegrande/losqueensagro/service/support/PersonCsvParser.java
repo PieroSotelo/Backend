@@ -16,6 +16,8 @@ import java.util.Map;
 public class PersonCsvParser {
 
     private static final int MIN_IMPORT_RECORDS = 10;
+    private static final int FIRST_DATA_ROW_INDEX = 1;
+    private static final int CSV_LINE_NUMBER_OFFSET = 2;
     private static final String DEFAULT_PASSWORD = "123456";
     private static final String ACTIVE_STATE = "A";
     private static final String INACTIVE_STATE = "I";
@@ -32,7 +34,10 @@ public class PersonCsvParser {
         validateRequiredHeaders(columnIndexes);
         List<String> records = importRecords(lines);
         return Flux.range(0, records.size())
-                .map(index -> parsePerson(index + 2, records.get(index), columnIndexes));
+                .map(index -> parsePerson(
+                        index + CSV_LINE_NUMBER_OFFSET,
+                        records.get(index),
+                        columnIndexes));
     }
 
     private void validateContent(List<String> lines) {
@@ -42,7 +47,7 @@ public class PersonCsvParser {
     }
 
     private List<String> importRecords(List<String> lines) {
-        List<String> records = lines.subList(1, lines.size());
+        List<String> records = lines.subList(FIRST_DATA_ROW_INDEX, lines.size());
         if (records.size() < MIN_IMPORT_RECORDS) {
             throw badRequest("El archivo debe contener al menos " + MIN_IMPORT_RECORDS + " personas");
         }
@@ -61,14 +66,18 @@ public class PersonCsvParser {
     }
 
     private Map<String, Integer> parseHeaders(String headerLine) {
-        List<String> headers = CsvLineParser.parseLine(headerLine).stream()
-                .map(header -> header.toLowerCase(Locale.ROOT).replace("_", ""))
-                .toList();
+        List<String> headers = normalizedHeaders(headerLine);
         Map<String, Integer> columnIndexes = new HashMap<>();
         for (int index = 0; index < headers.size(); index++) {
             columnIndexes.put(headers.get(index), index);
         }
         return columnIndexes;
+    }
+
+    private List<String> normalizedHeaders(String headerLine) {
+        return CsvLineParser.parseLine(headerLine).stream()
+                .map(header -> header.toLowerCase(Locale.ROOT).replace("_", ""))
+                .toList();
     }
 
     private void validateRequiredHeaders(Map<String, Integer> columnIndexes) {

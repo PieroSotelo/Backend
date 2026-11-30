@@ -1,5 +1,6 @@
 package pe.edu.vallegrande.losqueensagro.service.support;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import pe.edu.vallegrande.losqueensagro.model.Person;
@@ -12,13 +13,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.Function;
 
 @Component
+@RequiredArgsConstructor
 public class PersonCsvImportService {
 
     private final PersonCsvParser parser;
-
-    public PersonCsvImportService(PersonCsvParser parser) {
-        this.parser = parser;
-    }
 
     public Mono<Integer> importFromCsv(FilePart file, Function<Person, Mono<Person>> savePerson) {
         return CsvContentReader.read(file)

@@ -29,19 +29,44 @@ public class ProductReportExporter {
     public byte[] toExcel(List<Product> products) throws IOException {
         try (XSSFWorkbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            var sheet = workbook.createSheet("Productos");
-            excelReportSupport.writeHeader(
-                    sheet,
-                    EXPORT_HEADERS,
-                    excelReportSupport.createHeaderStyle(workbook));
-            excelReportSupport.writeRows(
-                    sheet,
-                    productRows(products),
-                    excelReportSupport.createBodyStyle(workbook));
-            excelReportSupport.resizeColumns(sheet, EXPORT_HEADERS.length);
-            workbook.write(output);
-            return output.toByteArray();
+            writeExcelContent(workbook, products);
+            return writeExcelOutput(workbook, output);
         }
+    }
+
+    private void writeExcelContent(
+            XSSFWorkbook workbook,
+            List<Product> products) {
+        var sheet = workbook.createSheet("Productos");
+        writeExcelHeader(workbook, sheet);
+        writeExcelRows(sheet, products, workbook);
+        excelReportSupport.resizeColumns(sheet, EXPORT_HEADERS.length);
+    }
+
+    private void writeExcelHeader(
+            XSSFWorkbook workbook,
+            org.apache.poi.ss.usermodel.Sheet sheet) {
+        excelReportSupport.writeHeader(
+                sheet,
+                EXPORT_HEADERS,
+                excelReportSupport.createHeaderStyle(workbook));
+    }
+
+    private void writeExcelRows(
+            org.apache.poi.ss.usermodel.Sheet sheet,
+            List<Product> products,
+            XSSFWorkbook workbook) {
+        excelReportSupport.writeRows(
+                sheet,
+                productRows(products),
+                excelReportSupport.createBodyStyle(workbook));
+    }
+
+    private byte[] writeExcelOutput(
+            XSSFWorkbook workbook,
+            ByteArrayOutputStream output) throws IOException {
+        workbook.write(output);
+        return output.toByteArray();
     }
 
     public byte[] toPdf(List<Product> products) {
