@@ -2,3 +2,10 @@ id,name,description,state
 cat-agro-001,Fertilizantes,Fertilizantes para nutrición y crecimiento de cultivos,A
 cat-agro-002,Plaguicidas,Herbicidas e insecticidas para control de plagas,A
 cat-agro-003,Fungicidas,Fungicidas para prevención y control de enfermedades,A
+cat-agro-004,Semillas,Semillas certificadas de alto rendimiento,A
+cat-agro-005,Bioestimulantes,Productos orgánicos para estimular el desarrollo vegetal,A
+cat-agro-006,Correctores de Suelo,Enmiendas agrícolas para mejorar pH y estructura del suelo,A
+cat-agro-007,Herramientas Agrícolas,Equipos y herramientas manuales para campo,A
+cat-agro-008,Riego,Accesorios y mangueras para sistemas de riego tecnificado,A
+cat-agro-009,Nutrición Foliar,Nutrientes líquidos de absorción rápida por hoja,A
+cat-agro-010,Coadyuvantes,Adherentes y dispersantes para aplicaciones agrícolas,A
