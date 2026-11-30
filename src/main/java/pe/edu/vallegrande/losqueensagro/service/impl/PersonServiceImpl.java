@@ -95,37 +95,63 @@ public class PersonServiceImpl implements PersonService {
 
     @Override
     public Mono<Person> update(String id, Person person) {
-        String email = safeTrim(person.getEmail());
-        String docNum = safeTrim(person.getDocumentNumber());
-        String phone = safeTrim(person.getPhone());
-        String geographicCode = safeTrim(person.getGeographicCode());
-
+        PersonUpdateValues updateValues = normalizedUpdateValues(person);
         return personRepository.findById(id)
                 .switchIfEmpty(Mono.error(new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Persona no encontrada con id: " + id)))
-                .flatMap(existing -> validateGeographicCode(geographicCode)
-                        .then(validateUniques(email, docNum, phone, id))
-                        .then(Mono.defer(() -> {
-                            existing.setGeographicCode(geographicCode);
-                            existing.setName(safeTrim(person.getName()));
-                            existing.setLastName(safeTrim(person.getLastName()));
-                            existing.setDocumentType(safeTrim(person.getDocumentType()));
-                            existing.setDocumentNumber(docNum);
-                            existing.setPhone(phone);
-                            existing.setEmail(email);
-                            existing.setRole(safeTrim(person.getRole()));
-                            existing.setStreet(safeTrim(person.getStreet()));
-                            if (person.getPassword() != null && !person.getPassword().isBlank()) {
-                                existing.setPassword(safeTrim(person.getPassword()));
-                            }
-                            if (person.getState() != null) {
-                                existing.setState(safeTrim(person.getState()));
-                            }
-                            existing.setUpdateDate(LocalDateTime.now());
+                .flatMap(existing -> validatePersonUpdate(existing, person, updateValues, id));
+    }
 
-                            return personRepository.save(existing);
-                        }))
-                );
+    private PersonUpdateValues normalizedUpdateValues(Person person) {
+        return new PersonUpdateValues(
+                safeTrim(person.getEmail()),
+                safeTrim(person.getDocumentNumber()),
+                safeTrim(person.getPhone()),
+                safeTrim(person.getGeographicCode()));
+    }
+
+    private Mono<Person> validatePersonUpdate(
+            Person existing,
+            Person person,
+            PersonUpdateValues values,
+            String id) {
+        return validateGeographicCode(values.geographicCode())
+                .then(validateUniques(values.email(), values.documentNumber(), values.phone(), id))
+                .then(Mono.defer(() -> applyPersonUpdate(existing, person, values)));
+    }
+
+    private Mono<Person> applyPersonUpdate(
+            Person existing,
+            Person person,
+            PersonUpdateValues values) {
+        existing.setGeographicCode(values.geographicCode());
+        existing.setName(safeTrim(person.getName()));
+        existing.setLastName(safeTrim(person.getLastName()));
+        existing.setDocumentType(safeTrim(person.getDocumentType()));
+        existing.setDocumentNumber(values.documentNumber());
+        existing.setPhone(values.phone());
+        existing.setEmail(values.email());
+        existing.setRole(safeTrim(person.getRole()));
+        existing.setStreet(safeTrim(person.getStreet()));
+        updateOptionalPersonFields(existing, person);
+        existing.setUpdateDate(LocalDateTime.now());
+        return personRepository.save(existing);
+    }
+
+    private void updateOptionalPersonFields(Person existing, Person person) {
+        if (person.getPassword() != null && !person.getPassword().isBlank()) {
+            existing.setPassword(safeTrim(person.getPassword()));
+        }
+        if (person.getState() != null) {
+            existing.setState(safeTrim(person.getState()));
+        }
+    }
+
+    private record PersonUpdateValues(
+            String email,
+            String documentNumber,
+            String phone,
+            String geographicCode) {
     }
 
     @Override

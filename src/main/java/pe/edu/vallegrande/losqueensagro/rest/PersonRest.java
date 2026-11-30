@@ -17,7 +17,7 @@ import reactor.core.publisher.Mono;
 
 @CrossOrigin(origins = "*")
 @RestController
-@RequestMapping("/api/person")
+@RequestMapping("/api/people")
 @Tag(name = "Person API", description = "Endpoints para gestionar personas con Mongo Reactive")
 public class PersonRest {
 

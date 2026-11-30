@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,7 +17,7 @@ import reactor.core.publisher.Mono;
 
 @CrossOrigin(origins = "*")
 @RestController
-@RequestMapping("/api/ubigeo")
+@RequestMapping("/api/geographic-locations")
 @Tag(name = "ubigeo-controller", description = "Endpoints de consulta de ubigeos")
 @RequiredArgsConstructor
 public class GeographicLocationRest {
@@ -34,32 +33,22 @@ public class GeographicLocationRest {
     @GetMapping(value = "/export", produces = "text/csv")
     public Mono<ResponseEntity<String>> exportToCsv() {
         return geographicLocationService.exportToCsv()
-                .map(csv -> ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_DISPOSITION,
-                                "attachment; filename=ubigeo.csv")
-                        .contentType(MediaType.parseMediaType("text/csv"))
-                        .body(csv));
+                .map(csv -> AttachmentResponseSupport.csvResponse(
+                        csv, "ubigeo.csv"));
     }
 
     @GetMapping("/export/excel")
     public Mono<ResponseEntity<byte[]>> exportToExcel() {
         return geographicLocationService.exportToExcel()
-                .map(bytes -> ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_DISPOSITION,
-                                "attachment; filename=ubigeos.xlsx")
-                        .header(HttpHeaders.CONTENT_TYPE,
-                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                        .body(bytes));
+                .map(bytes -> AttachmentResponseSupport.excelResponse(
+                        bytes, "ubigeos.xlsx"));
     }
 
     @GetMapping("/export/pdf")
     public Mono<ResponseEntity<byte[]>> exportToPdf() {
         return geographicLocationService.exportToPdf()
-                .map(bytes -> ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_DISPOSITION,
-                                "attachment; filename=ubigeos.pdf")
-                        .contentType(MediaType.APPLICATION_PDF)
-                        .body(bytes));
+                .map(bytes -> AttachmentResponseSupport.pdfResponse(
+                        bytes, "ubigeos.pdf"));
     }
 
     @Operation(
@@ -87,14 +76,14 @@ public class GeographicLocationRest {
     @Operation(summary = "Get Ubigeo By ID")
     public Mono<GeographicLocation> findById(@PathVariable String id) {
         return geographicLocationService.findById(id)
-                .switchIfEmpty(notFound("Ubigeo no encontrado"));
+                .switchIfEmpty(notFound("Ubigeo no encontrado con ID: " + id));
     }
 
     @GetMapping("/code/{code}")
     @Operation(summary = "Get Ubigeo By Code")
     public Mono<GeographicLocation> findByCode(@PathVariable String code) {
         return geographicLocationService.findByCode(code)
-                .switchIfEmpty(notFound("Ubigeo no encontrado"));
+                .switchIfEmpty(notFound("Ubigeo no encontrado con código: " + code));
     }
 
     @GetMapping("/state/{state}")

@@ -1,5 +1,3 @@
-# kubectl apply -f piero-sotelo-23-configmap.yml
-# kubectl delete -f piero-sotelo-23-configmap.yml
 
 apiVersion: v1
 kind: ConfigMap

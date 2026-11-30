@@ -3,7 +3,6 @@ package pe.edu.vallegrande.losqueensagro.rest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.codec.multipart.FilePart;
@@ -66,30 +65,23 @@ public class ProductRest {
     public Mono<ResponseEntity<String>> exportToCsv(
             @RequestParam(defaultValue = "T") String state) {
         return productService.exportToCsv(state)
-                .map(csv -> ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=products.csv")
-                        .contentType(MediaType.parseMediaType("text/csv"))
-                        .body(csv));
+                .map(csv -> AttachmentResponseSupport.csvResponse(
+                        csv, "products.csv"));
     }
 
     @GetMapping("/export/excel")
     public Mono<ResponseEntity<byte[]>> exportToExcel(
             @RequestParam(defaultValue = "T") String state) {
         return productService.exportToExcel(state)
-                .map(bytes -> ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=products.xlsx")
-                        .contentType(MediaType.parseMediaType(
-                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-                        .body(bytes));
+                .map(bytes -> AttachmentResponseSupport.excelResponse(
+                        bytes, "products.xlsx"));
     }
 
     @GetMapping("/export/pdf")
     public Mono<ResponseEntity<byte[]>> exportToPdf(
             @RequestParam(defaultValue = "T") String state) {
         return productService.exportToPdf(state)
-                .map(bytes -> ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=products.pdf")
-                        .contentType(MediaType.APPLICATION_PDF)
-                        .body(bytes));
+                .map(bytes -> AttachmentResponseSupport.pdfResponse(
+                        bytes, "products.pdf"));
     }
 }
