@@ -1,6 +1,5 @@
 package pe.edu.vallegrande.losqueensagro.service.support;
 
-import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -25,14 +24,21 @@ public class ProductReportExporter {
     };
     private static final String GENERATED_AT_FORMAT = "dd/MM/yyyy HH:mm";
     private final HtmlReportSupport htmlReportSupport;
+    private final ExcelReportSupport excelReportSupport;
 
     public byte[] toExcel(List<Product> products) throws IOException {
         try (XSSFWorkbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             var sheet = workbook.createSheet("Productos");
-            writeExcelHeader(sheet);
-            writeExcelRows(sheet, products);
-            autoSizeExcelColumns(sheet);
+            excelReportSupport.writeHeader(
+                    sheet,
+                    EXPORT_HEADERS,
+                    excelReportSupport.createHeaderStyle(workbook));
+            excelReportSupport.writeRows(
+                    sheet,
+                    productRows(products),
+                    excelReportSupport.createBodyStyle(workbook));
+            excelReportSupport.resizeColumns(sheet, EXPORT_HEADERS.length);
             workbook.write(output);
             return output.toByteArray();
         }
@@ -51,27 +57,10 @@ public class ProductReportExporter {
         }
     }
 
-    private void writeExcelHeader(org.apache.poi.ss.usermodel.Sheet sheet) {
-        Row header = sheet.createRow(0);
-        for (int column = 0; column < EXPORT_HEADERS.length; column++) {
-            header.createCell(column).setCellValue(EXPORT_HEADERS[column]);
-        }
-    }
-
-    private void writeExcelRows(org.apache.poi.ss.usermodel.Sheet sheet, List<Product> products) {
-        for (int rowIndex = 0; rowIndex < products.size(); rowIndex++) {
-            Row row = sheet.createRow(rowIndex + 1);
-            String[] values = toCsvValues(products.get(rowIndex));
-            for (int columnIndex = 0; columnIndex < values.length; columnIndex++) {
-                row.createCell(columnIndex).setCellValue(values[columnIndex]);
-            }
-        }
-    }
-
-    private void autoSizeExcelColumns(org.apache.poi.ss.usermodel.Sheet sheet) {
-        for (int column = 0; column < EXPORT_HEADERS.length; column++) {
-            sheet.autoSizeColumn(column);
-        }
+    private List<String[]> productRows(List<Product> products) {
+        return products.stream()
+                .map(this::toCsvValues)
+                .toList();
     }
 
     private String buildProductReportHtml(List<Product> products) throws IOException {

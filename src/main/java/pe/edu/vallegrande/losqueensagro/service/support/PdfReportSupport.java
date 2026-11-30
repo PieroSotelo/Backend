@@ -35,6 +35,8 @@ public class PdfReportSupport {
     private static final int RECORD_COUNT_FONT_SIZE = 9;
     private static final String DATE_TIME_FORMAT = "dd/MM/yyyy HH:mm:ss";
     private static final Color BRAND_COLOR = new Color(15, 61, 46);
+    private static final float TITLE_SPACING_AFTER = 4;
+    private static final float TIMESTAMP_SPACING_AFTER = 12;
 
     @FunctionalInterface
     public interface TableFactory {
@@ -44,21 +46,45 @@ public class PdfReportSupport {
     public byte[] render(String reportTitle, int recordCount, TableFactory tableFactory)
             throws DocumentException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        Document document = new Document(
+        Document document = createDocument();
+        PdfWriter writer = createWriter(document, output);
+        configureFooter(writer);
+        composeDocument(document, reportTitle, recordCount, tableFactory);
+        return output.toByteArray();
+    }
+
+    private Document createDocument() {
+        return new Document(
                 PageSize.A4.rotate(),
                 PAGE_MARGIN_LEFT,
                 PAGE_MARGIN_RIGHT,
                 PAGE_MARGIN_TOP,
                 PAGE_MARGIN_BOTTOM);
-        PdfWriter writer = PdfWriter.getInstance(document, output);
-        configureFooter(writer);
+    }
+
+    private PdfWriter createWriter(
+            Document document,
+            ByteArrayOutputStream output) throws DocumentException {
+        return PdfWriter.getInstance(document, output);
+    }
+
+    private void composeDocument(
+            Document document,
+            String reportTitle,
+            int recordCount,
+            TableFactory tableFactory) throws DocumentException {
         document.open();
         addTitle(document, reportTitle);
         addTimestamp(document);
-        document.add(tableFactory.create());
+        addTable(document, tableFactory);
         addRecordCount(document, recordCount);
         document.close();
-        return output.toByteArray();
+    }
+
+    private void addTable(
+            Document document,
+            TableFactory tableFactory) throws DocumentException {
+        document.add(tableFactory.create());
     }
 
     private void configureFooter(PdfWriter writer) {
@@ -81,7 +107,7 @@ public class PdfReportSupport {
                 FontFactory.HELVETICA_BOLD, TITLE_FONT_SIZE, BRAND_COLOR);
         Paragraph title = new Paragraph(reportTitle, titleFont);
         title.setAlignment(Element.ALIGN_CENTER);
-        title.setSpacingAfter(4);
+        title.setSpacingAfter(TITLE_SPACING_AFTER);
         document.add(title);
     }
 
@@ -91,7 +117,7 @@ public class PdfReportSupport {
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern(DATE_TIME_FORMAT));
         Paragraph date = new Paragraph("Generado: " + timestamp, dateFont);
         date.setAlignment(Element.ALIGN_CENTER);
-        date.setSpacingAfter(12);
+        date.setSpacingAfter(TIMESTAMP_SPACING_AFTER);
         document.add(date);
     }
 

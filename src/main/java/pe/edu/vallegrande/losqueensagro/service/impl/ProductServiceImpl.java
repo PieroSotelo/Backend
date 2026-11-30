@@ -10,6 +10,7 @@ import pe.edu.vallegrande.losqueensagro.repository.mongo.SupplierRepository;
 import pe.edu.vallegrande.losqueensagro.service.ProductService;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvContentReader;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvLineParser;
+import pe.edu.vallegrande.losqueensagro.service.support.CsvValueFormatter;
 import pe.edu.vallegrande.losqueensagro.service.support.LifecycleTransitionSupport;
 import pe.edu.vallegrande.losqueensagro.service.support.ProductReportExporter;
 import reactor.core.publisher.Flux;
@@ -19,6 +20,7 @@ import reactor.core.scheduler.Schedulers;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Supplier;
 
 @Service
@@ -42,8 +44,8 @@ public class ProductServiceImpl implements ProductService {
     private static final String ACTIVE = "A";
     private static final String INACTIVE = "I";
     private static final String ALL_STATES = "T";
-    // A minimum protects bulk imports from accidentally creating incomplete catalogs.
     private static final int MIN_IMPORT_RECORDS = 10;
+    private static final int CSV_LINE_NUMBER_OFFSET = 2;
     private static final int PRODUCT_COLUMN_COUNT = 9;
     private static final int CATEGORY_COLUMN = 0;
     private static final int SUPPLIER_COLUMN = 1;
@@ -170,7 +172,9 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private String normalizeExportState(String state) {
-        String normalized = state == null ? ALL_STATES : state.trim().toUpperCase();
+        String normalized = state == null
+                ? ALL_STATES
+                : state.trim().toUpperCase(Locale.ROOT);
         if (!ALL_STATES.equals(normalized) && !ACTIVE.equals(normalized) && !INACTIVE.equals(normalized)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "El estado debe ser T (todos), A (activos) o I (inactivos)");
@@ -182,20 +186,28 @@ public class ProductServiceImpl implements ProductService {
         return validateReference(
                 product.getCategoryId(),
                 () -> categoryRepository.existsById(product.getCategoryId()),
+                "El ID de la categoría es obligatorio",
                 "La categoría indicada no existe")
                 .then(validateReference(
                         product.getSupplierId(),
                         () -> supplierRepository.existsById(product.getSupplierId()),
+                        "El ID del proveedor es obligatorio",
                         "El proveedor indicado no existe"));
     }
 
-    private Mono<Void> validateReference(String id, Supplier<Mono<Boolean>> existsCheck, String message) {
+    private Mono<Void> validateReference(
+            String id,
+            Supplier<Mono<Boolean>> existenceLookup,
+            String requiredMessage,
+            String missingMessage) {
         if (id == null || id.isBlank()) {
-            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, message));
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, requiredMessage));
         }
-        return existsCheck.get().flatMap(found -> Boolean.TRUE.equals(found)
+        return existenceLookup.get().flatMap(found -> Boolean.TRUE.equals(found)
                 ? Mono.empty()
-                : Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, message)));
+                : Mono.error(new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, missingMessage)));
     }
 
     private Flux<Product> parseProducts(String content) {
@@ -239,7 +251,9 @@ public class ProductServiceImpl implements ProductService {
     private Flux<Product> toProducts(List<String> productLines) {
         return Flux.fromIterable(productLines)
                 .index()
-                .map(entry -> parseProduct(entry.getT1().intValue() + 2, entry.getT2()));
+                .map(entry -> parseProduct(
+                        entry.getT1().intValue() + CSV_LINE_NUMBER_OFFSET,
+                        entry.getT2()));
     }
 
     private Product parseProduct(int lineNumber, String line) {
@@ -316,25 +330,14 @@ public class ProductServiceImpl implements ProductService {
 
     private String toCsvRow(Product product) {
         return String.join(",",
-                csvValue(product.getCategoryId()),
-                csvValue(product.getSupplierId()),
-                csvValue(product.getName()),
-                csvValue(product.getDescription()),
-                csvValue(product.getMediaUnit()),
-                csvValue(product.getUnitPrice()),
-                csvValue(product.getQuantity()),
-                csvValue(product.getExpirationDate()),
-                csvValue(product.getState()));
-    }
-
-    private String csvValue(Object value) {
-        if (value == null) {
-            return "";
-        }
-        String text = value.toString();
-        if (text.contains(",") || text.contains("\"") || text.contains("\n")) {
-            return "\"" + text.replace("\"", "\"\"") + "\"";
-        }
-        return text;
+                CsvValueFormatter.format(product.getCategoryId()),
+                CsvValueFormatter.format(product.getSupplierId()),
+                CsvValueFormatter.format(product.getName()),
+                CsvValueFormatter.format(product.getDescription()),
+                CsvValueFormatter.format(product.getMediaUnit()),
+                CsvValueFormatter.format(product.getUnitPrice()),
+                CsvValueFormatter.format(product.getQuantity()),
+                CsvValueFormatter.format(product.getExpirationDate()),
+                CsvValueFormatter.format(product.getState()));
     }
 }

@@ -1,12 +1,6 @@
 package pe.edu.vallegrande.losqueensagro.service.impl;
 
-import com.lowagie.text.*;
-import com.lowagie.text.Font;
-import com.lowagie.text.pdf.*;
 import lombok.RequiredArgsConstructor;
-import org.apache.poi.ss.usermodel.*;
-import org.apache.poi.ss.util.CellRangeAddress;
-import org.apache.poi.xssf.usermodel.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.stereotype.Service;
@@ -14,19 +8,13 @@ import org.springframework.web.server.ResponseStatusException;
 import pe.edu.vallegrande.losqueensagro.model.GeographicLocation;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.GeographicLocationRepository;
 import pe.edu.vallegrande.losqueensagro.service.GeographicLocationService;
-import pe.edu.vallegrande.losqueensagro.service.support.CsvLineParser;
-import pe.edu.vallegrande.losqueensagro.service.support.PdfReportSupport;
-import pe.edu.vallegrande.losqueensagro.service.support.CsvContentReader;
+import pe.edu.vallegrande.losqueensagro.service.support.GeographicLocationCsvImportService;
+import pe.edu.vallegrande.losqueensagro.service.support.GeographicLocationReportExporter;
+import pe.edu.vallegrande.losqueensagro.service.support.LifecycleTransitionSupport;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
 
-import java.awt.Color;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -35,16 +23,9 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
     private static final String ACTIVE = "A";
     private static final String INACTIVE = "I";
 
-    private static final String CSV_HEADER = "code,region,province,district";
-    private static final int COLUMN_WIDTH_ADJUSTMENT = 512;
-    private static final String UBIGEO_CODE_PATTERN = "^\\d{6}$";
-    private static final int REQUIRED_COLUMN_COUNT = 4;
-    private static final int CSV_HEADER_LINE_INDEX = 0;
-    private static final int FIRST_DATA_LINE_INDEX = 1;
-    private static final int CSV_LINE_NUMBER_OFFSET = 1;
-
     private final GeographicLocationRepository geographicLocationRepository;
-    private final PdfReportSupport pdfReportSupport;
+    private final GeographicLocationCsvImportService csvImportService;
+    private final GeographicLocationReportExporter reportExporter;
 
     @Override
     public Flux<GeographicLocation> findAll() {
@@ -66,54 +47,65 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
     @Override
     public Mono<GeographicLocation> create(GeographicLocation geographicLocation) {
         String code = safeTrim(geographicLocation.getCode());
-        return checkDuplicate(geographicLocationRepository.existsByCode(code),
+        return rejectDuplicate(
+                geographicLocationRepository.existsByCode(code),
                 "Ya existe un ubigeo registrado con el código ingresado")
-                .then(Mono.defer(() -> {
-                    geographicLocation.setCode(code);
-                    geographicLocation.setRegion(safeTrim(geographicLocation.getRegion()));
-                    geographicLocation.setProvince(safeTrim(geographicLocation.getProvince()));
-                    geographicLocation.setDistrict(safeTrim(geographicLocation.getDistrict()));
-                    geographicLocation.setState(ACTIVE);
-                    geographicLocation.setCreatedDate(LocalDateTime.now());
-                    return geographicLocationRepository.save(geographicLocation);
-                }));
+                .then(Mono.defer(() -> persistCreatedLocation(geographicLocation, code)));
+    }
+
+    private Mono<GeographicLocation> persistCreatedLocation(
+            GeographicLocation geographicLocation,
+            String code) {
+        geographicLocation.setCode(code);
+        geographicLocation.setRegion(safeTrim(geographicLocation.getRegion()));
+        geographicLocation.setProvince(safeTrim(geographicLocation.getProvince()));
+        geographicLocation.setDistrict(safeTrim(geographicLocation.getDistrict()));
+        geographicLocation.setState(ACTIVE);
+        geographicLocation.setCreatedDate(LocalDateTime.now());
+        return geographicLocationRepository.save(geographicLocation);
     }
 
     @Override
-    public Mono<GeographicLocation> update(String id, GeographicLocation geographicLocation) {
+    public Mono<GeographicLocation> update(
+            String id,
+            GeographicLocation geographicLocation) {
         String code = safeTrim(geographicLocation.getCode());
-        return findById(id)
-                .flatMap(existing -> checkDuplicate(
+        return findById(id).flatMap(existing ->
+                rejectDuplicate(
                         geographicLocationRepository.existsByCodeAndIdNot(code, id),
                         "Ya existe otro ubigeo registrado con el código ingresado")
-                        .then(Mono.defer(() -> {
-                            existing.setCode(code);
-                            existing.setRegion(safeTrim(geographicLocation.getRegion()));
-                            existing.setProvince(safeTrim(geographicLocation.getProvince()));
-                            existing.setDistrict(safeTrim(geographicLocation.getDistrict()));
-                            existing.setUpdateDate(LocalDateTime.now());
-                            return geographicLocationRepository.save(existing);
-                        })));
+                        .then(Mono.defer(() ->
+                                persistUpdatedLocation(existing, geographicLocation, code))));
+    }
+
+    private Mono<GeographicLocation> persistUpdatedLocation(
+            GeographicLocation existing,
+            GeographicLocation geographicLocation,
+            String code) {
+        existing.setCode(code);
+        existing.setRegion(safeTrim(geographicLocation.getRegion()));
+        existing.setProvince(safeTrim(geographicLocation.getProvince()));
+        existing.setDistrict(safeTrim(geographicLocation.getDistrict()));
+        existing.setUpdateDate(LocalDateTime.now());
+        return geographicLocationRepository.save(existing);
     }
 
     @Override
     public Mono<GeographicLocation> delete(String id) {
-        return findById(id)
-                .flatMap(existing -> {
-                    existing.setState(INACTIVE);
-                    existing.setDeletedDate(LocalDateTime.now());
-                    return geographicLocationRepository.save(existing);
-                });
+        return LifecycleTransitionSupport.deactivate(
+                findById(id),
+                location -> location.setState(INACTIVE),
+                location -> location.setDeletedDate(LocalDateTime.now()),
+                geographicLocationRepository::save);
     }
 
     @Override
     public Mono<GeographicLocation> restore(String id) {
-        return findById(id)
-                .flatMap(existing -> {
-                    existing.setState(ACTIVE);
-                    existing.setRestoredDate(LocalDateTime.now());
-                    return geographicLocationRepository.save(existing);
-                });
+        return LifecycleTransitionSupport.restore(
+                findById(id),
+                location -> location.setState(ACTIVE),
+                location -> location.setRestoredDate(LocalDateTime.now()),
+                geographicLocationRepository::save);
     }
 
     @Override
@@ -123,299 +115,28 @@ public class GeographicLocationServiceImpl implements GeographicLocationService 
 
     @Override
     public Mono<String> importFromCsv(FilePart file) {
-        return CsvContentReader.read(file)
-                .flatMap(this::parseAndImportGeographicLocations);
-    }
-
-    private Mono<String> parseAndImportGeographicLocations(String content) {
-        List<String> lines = contentLines(content);
-        validateCsvHeader(lines);
-        List<GeographicLocation> geographicLocations = parseGeographicLocations(lines);
-        return importGeographicLocations(geographicLocations);
-    }
-
-    private List<String> contentLines(String content) {
-        List<String> lines = content.lines()
-                .map(String::trim)
-                .filter(line -> !line.isBlank())
-                .toList();
-        if (lines.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El archivo CSV está vacío");
-        }
-        return lines;
-    }
-
-    private void validateCsvHeader(List<String> lines) {
-        if (!CSV_HEADER.equalsIgnoreCase(lines.getFirst())) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "El encabezado debe ser: " + CSV_HEADER);
-        }
-    }
-
-    private List<GeographicLocation> parseGeographicLocations(List<String> lines) {
-        List<GeographicLocation> geographicLocations = new ArrayList<>(lines.size() - 1);
-        for (int index = FIRST_DATA_LINE_INDEX; index < lines.size(); index++) {
-            geographicLocations.add(parseGeographicLocation(
-                    index + CSV_LINE_NUMBER_OFFSET, lines.get(index)));
-        }
-        return geographicLocations;
-    }
-
-    private Mono<String> importGeographicLocations(List<GeographicLocation> geographicLocations) {
-        ImportCounters counters = new ImportCounters();
-        return Flux.fromIterable(geographicLocations)
-                .concatMap(location -> geographicLocationRepository.existsByCode(location.getCode())
-                        .flatMap(exists -> {
-                            if (Boolean.TRUE.equals(exists)) {
-                                counters.skip();
-                                return Mono.just(false);
-                            } else {
-                                return create(location)
-                                        .doOnSuccess(saved -> counters.importOne())
-                                        .thenReturn(true);
-                            }
-                        }))
-                .then(Mono.fromCallable(() ->
-                        "Se importaron " + counters.imported() + " ubigeos en MongoDB (" +
-                                counters.skipped() + " omitidos por ya existir)"));
-    }
-
-    private static final class ImportCounters {
-        private int imported;
-        private int skipped;
-
-        private void importOne() {
-            imported++;
-        }
-
-        private void skip() {
-            skipped++;
-        }
-
-        private int imported() {
-            return imported;
-        }
-
-        private int skipped() {
-            return skipped;
-        }
-    }
-
-    private GeographicLocation parseGeographicLocation(int lineNumber, String line) {
-        List<String> values = CsvLineParser.parseLine(line);
-        if (values.size() != REQUIRED_COLUMN_COUNT) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "La línea " + lineNumber + " debe contener 4 columnas");
-        }
-
-        String code = required(values.get(0), "code", lineNumber);
-        if (!code.matches(UBIGEO_CODE_PATTERN)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "El código de ubigeo en la línea " + lineNumber + " debe tener exactamente 6 dígitos");
-        }
-
-        return GeographicLocation.builder()
-                .code(code)
-                .region(required(values.get(1), "region", lineNumber))
-                .province(required(values.get(2), "province", lineNumber))
-                .district(required(values.get(3), "district", lineNumber))
-                .build();
+        return csvImportService.importLocations(file);
     }
 
     @Override
     public Mono<String> exportToCsv() {
-        return geographicLocationRepository.findAll()
-                .map(this::toCsvRow)
-                .collectList()
-                .map(rows -> {
-                    List<String> lines = new ArrayList<>(rows.size() + 1);
-                    lines.add("code,region,province,district,state");
-                    lines.addAll(rows);
-                    return String.join("\n", lines) + "\n";
-                });
-    }
-
-    private String toCsvRow(GeographicLocation location) {
-        return String.join(",",
-                csvValue(location.getCode()),
-                csvValue(location.getRegion()),
-                csvValue(location.getProvince()),
-                csvValue(location.getDistrict()),
-                csvValue(location.getState()));
+        return reportExporter.exportToCsv();
     }
 
     @Override
     public Mono<byte[]> exportToExcel() {
-        return geographicLocationRepository.findAll()
-                .collectList()
-                .flatMap(geographicLocations -> Mono.fromCallable(() -> buildExcel(geographicLocations))
-                        .subscribeOn(Schedulers.boundedElastic()));
-    }
-
-    private byte[] buildExcel(List<GeographicLocation> geographicLocations) throws IOException {
-        try (XSSFWorkbook workbook = new XSSFWorkbook();
-             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            XSSFSheet sheet = workbook.createSheet("Ubigeos");
-            XSSFCellStyle headerStyle = createHeaderStyle(workbook);
-            XSSFCellStyle dataStyle = createDataStyle(workbook);
-            writeExcelHeader(sheet, headerStyle);
-            writeExcelRows(sheet, geographicLocations, dataStyle);
-            resizeExcelColumns(sheet);
-            sheet.setAutoFilter(new CellRangeAddress(0, 0, 0, EXCEL_HEADERS.length - 1));
-            workbook.write(output);
-            return output.toByteArray();
-        }
-    }
-
-    private static final String[] EXCEL_HEADERS = {"Código", "Región", "Provincia", "Distrito", "Estado"};
-
-    private XSSFCellStyle createHeaderStyle(XSSFWorkbook workbook) {
-        XSSFCellStyle style = workbook.createCellStyle();
-        XSSFFont font = workbook.createFont();
-        font.setBold(true);
-        font.setColor(new XSSFColor(Color.WHITE, new DefaultIndexedColorMap()));
-        style.setFont(font);
-        style.setFillForegroundColor(new XSSFColor(new Color(15, 61, 46), new DefaultIndexedColorMap()));
-        style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-        style.setAlignment(HorizontalAlignment.CENTER);
-        style.setVerticalAlignment(VerticalAlignment.CENTER);
-        style.setBorderBottom(BorderStyle.THIN);
-        return style;
-    }
-
-    private XSSFCellStyle createDataStyle(XSSFWorkbook workbook) {
-        XSSFCellStyle style = workbook.createCellStyle();
-        style.setBorderBottom(BorderStyle.HAIR);
-        style.setBorderRight(BorderStyle.HAIR);
-        return style;
-    }
-
-    private void writeExcelHeader(XSSFSheet sheet, XSSFCellStyle style) {
-        XSSFRow row = sheet.createRow(0);
-        for (int column = 0; column < EXCEL_HEADERS.length; column++) {
-            XSSFCell cell = row.createCell(column);
-            cell.setCellValue(EXCEL_HEADERS[column]);
-            cell.setCellStyle(style);
-        }
-    }
-
-    private void writeExcelRows(
-            XSSFSheet sheet,
-            List<GeographicLocation> geographicLocations,
-            XSSFCellStyle style) {
-        int rowIndex = 1;
-        for (GeographicLocation location : geographicLocations) {
-            XSSFRow row = sheet.createRow(rowIndex++);
-            setCell(row, 0, location.getCode(), style);
-            setCell(row, 1, location.getRegion(), style);
-            setCell(row, 2, location.getProvince(), style);
-            setCell(row, 3, location.getDistrict(), style);
-            setCell(row, 4, location.getState(), style);
-        }
-    }
-
-    private void resizeExcelColumns(XSSFSheet sheet) {
-        for (int column = 0; column < EXCEL_HEADERS.length; column++) {
-            sheet.autoSizeColumn(column);
-            sheet.setColumnWidth(column, sheet.getColumnWidth(column) + COLUMN_WIDTH_ADJUSTMENT);
-        }
-    }
-
-    private void setCell(XSSFRow row, int col, String value, XSSFCellStyle style) {
-        XSSFCell cell = row.createCell(col);
-        cell.setCellValue(value != null ? value : "");
-        cell.setCellStyle(style);
+        return reportExporter.exportToExcel();
     }
 
     @Override
     public Mono<byte[]> exportToPdf() {
-        return geographicLocationRepository.findAll()
-                .collectList()
-                .flatMap(geographicLocations -> Mono.fromCallable(() -> buildPdf(geographicLocations))
-                        .subscribeOn(Schedulers.boundedElastic()));
+        return reportExporter.exportToPdf();
     }
 
-    private byte[] buildPdf(List<GeographicLocation> geographicLocations) throws DocumentException {
-        return pdfReportSupport.render(
-                "Los Queens Agro S.A.C. - Reporte de Ubigeos",
-                geographicLocations.size(),
-                () -> buildPdfTable(geographicLocations));
-    }
-
-    private PdfPTable buildPdfTable(List<GeographicLocation> geographicLocations) throws DocumentException {
-        PdfPTable table = new PdfPTable(PDF_HEADERS.length);
-        table.setWidthPercentage(100);
-        table.setWidths(new float[]{2f, 3f, 3f, 3.5f, 1.2f});
-        table.setHeaderRows(1);
-        addPdfHeader(table);
-        addPdfRows(table, geographicLocations);
-        return table;
-    }
-
-    private void addPdfHeader(PdfPTable table) {
-        Font font = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8, Color.WHITE);
-        for (String header : PDF_HEADERS) {
-            PdfPCell cell = new PdfPCell(new Phrase(header, font));
-            cell.setBackgroundColor(new Color(15, 61, 46));
-            cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-            cell.setPadding(5);
-            table.addCell(cell);
-        }
-    }
-
-    private void addPdfRows(PdfPTable table, List<GeographicLocation> geographicLocations) {
-        Font font = FontFactory.getFont(FontFactory.HELVETICA, 8f, Color.BLACK);
-        for (int index = 0; index < geographicLocations.size(); index++) {
-            GeographicLocation location = geographicLocations.get(index);
-            Color rowColor = index % 2 == 0 ? new Color(232, 245, 240) : Color.WHITE;
-            addPdfRow(table, location, rowColor, font);
-        }
-    }
-
-    private void addPdfRow(PdfPTable table, GeographicLocation location, Color rowColor, Font font) {
-        String[] values = {
-                location.getCode(), location.getRegion(), location.getProvince(),
-                location.getDistrict(), location.getState()
-        };
-        for (String value : values) {
-            PdfPCell cell = new PdfPCell(new Phrase(value == null ? "" : value, font));
-            cell.setBackgroundColor(rowColor);
-            cell.setPadding(4);
-            table.addCell(cell);
-        }
-    }
-
-    private static final String[] PDF_HEADERS = {"Código", "Región", "Provincia", "Distrito", "Estado"};
-
-
-    private String required(String value, String field, int lineNumber) {
-        if (value == null || value.isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "El campo " + field + " es obligatorio en la línea " + lineNumber);
-        }
-        return value.trim();
-    }
-
-    private String csvValue(Object value) {
-        if (value == null) return "";
-        String text = value.toString();
-        if (text.contains(",") || text.contains("\"") || text.contains("\n")) {
-            return "\"" + text.replace("\"", "\"\"") + "\"";
-        }
-        return text;
-    }
-
-    private Mono<Void> checkDuplicate(Mono<Boolean> existsMono, String errorMessage) {
-        return existsMono.flatMap(exists -> {
-            if (Boolean.TRUE.equals(exists)) {
-                return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, errorMessage));
-            }
-            return Mono.empty();
-        });
+    private Mono<Void> rejectDuplicate(Mono<Boolean> existsMono, String message) {
+        return existsMono.flatMap(exists -> Boolean.TRUE.equals(exists)
+                ? Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, message))
+                : Mono.empty());
     }
 
     private String safeTrim(String value) {
