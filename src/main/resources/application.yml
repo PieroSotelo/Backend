@@ -2,6 +2,8 @@ server:
   port: ${SERVER_PORT:8081}
 
 spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka-service.monitoring.svc.cluster.local:9092}
   application:
     name: losqueensagro
   data:
@@ -12,6 +14,14 @@ spring:
     url: r2dbc:sqlserver://${SQL_SERVER_HOST:localhost}:${SQL_SERVER_PORT:1433}/${SQL_SERVER_DATABASE:losqueens_db}?encrypt=true&trustServerCertificate=true
     username: ${SQL_SERVER_USERNAME:sa}
     password: ${SQL_SERVER_PASSWORD:Password123!}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka-service.monitoring.svc.cluster.local:9092}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
 springdoc:
   api-docs:
     enabled: true
@@ -23,3 +33,8 @@ springdoc:
 logging:
   level:
     org.springframework.data.mongodb.core.ReactiveMongoTemplate: DEBUG
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus

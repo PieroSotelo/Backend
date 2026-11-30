@@ -1,6 +1,9 @@
 package pe.edu.vallegrande.losqueensagro.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.edu.vallegrande.losqueensagro.model.OrderDetails;
@@ -21,16 +24,19 @@ import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SaleOrderServiceImpl implements SaleOrderService {
 
     private static final String ACTIVE = "A";
+    private static final String KAFKA_TOPIC = "transacciones-eventos";
 
     private final SaleOrderRepository saleOrderRepository;
     private final OrderDetailsRepository orderDetailsRepository;
     private final PersonRepository personRepository;
     private final ProductRepository productRepository;
+    private final ObjectProvider<KafkaTemplate<String, String>> kafkaTemplateProvider;
 
     @Override
     @Transactional
@@ -60,7 +66,8 @@ public class SaleOrderServiceImpl implements SaleOrderService {
         if (saleOrder.getStatus() == null || saleOrder.getStatus().isBlank()) {
             saleOrder.setStatus(ACTIVE);
         }
-        return saleOrderRepository.save(saleOrder);
+        return saleOrderRepository.save(saleOrder)
+                .doOnSuccess(this::publishSaleOrderEvent);
     }
 
     @Transactional
@@ -106,7 +113,29 @@ public class SaleOrderServiceImpl implements SaleOrderService {
                         .map(items -> {
                             savedSaleOrder.setItems(items);
                             return savedSaleOrder;
-                        }));
+                        }))
+                .doOnSuccess(this::publishSaleOrderEvent);
+    }
+
+    private void publishSaleOrderEvent(SaleOrder saved) {
+        if (saved == null) {
+            return;
+        }
+        kafkaTemplateProvider.ifAvailable(kafkaTemplate -> {
+            String payload = String.format(
+                    "{\"evento\":\"SALE_ORDER_CREATED\",\"orderId\":%s,\"personId\":\"%s\",\"total\":%s}",
+                    saved.getId(),
+                    saved.getPersonId(),
+                    saved.getTotal());
+            kafkaTemplate.send(KAFKA_TOPIC, String.valueOf(saved.getId()), payload)
+                    .whenComplete((res, ex) -> {
+                        if (ex != null) {
+                            log.warn("No se pudo publicar evento Kafka para orden {}: {}", saved.getId(), ex.getMessage());
+                        } else {
+                            log.info("Evento Kafka publicado en {} para orden {}", KAFKA_TOPIC, saved.getId());
+                        }
+                    });
+        });
     }
 
         private Mono<OrderDetails> buildOrderDetails(SaleOrderTransactionRequest.ItemRequest item) {
