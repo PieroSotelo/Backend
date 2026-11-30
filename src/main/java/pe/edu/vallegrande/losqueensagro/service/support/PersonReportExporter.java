@@ -28,6 +28,13 @@ public class PersonReportExporter {
             "NOMBRE", "APELLIDO", "DOCUMENTO", "CORREO", "ROL", "ESTADO"
     };
     private static final String GENERATED_AT_FORMAT = "dd/MM/yyyy HH:mm";
+    private static final String INACTIVE_STATE = "I";
+    private static final int NAME_COLUMN = 0;
+    private static final int LAST_NAME_COLUMN = 1;
+    private static final int DOCUMENT_COLUMN = 2;
+    private static final int EMAIL_COLUMN = 3;
+    private static final int ROLE_COLUMN = 4;
+    private static final int STATE_COLUMN = 5;
 
     private final HtmlReportSupport htmlReportSupport;
 
@@ -78,14 +85,14 @@ public class PersonReportExporter {
         for (int index = 0; index < people.size(); index++) {
             Person person = people.get(index);
             Row row = sheet.createRow(index + 1);
-            row.createCell(0).setCellValue(htmlReportSupport.text(person.getName()));
-            row.createCell(1).setCellValue(htmlReportSupport.text(person.getLastName()));
-            row.createCell(2).setCellValue(htmlReportSupport.text(person.getDocumentType()) + " "
+            row.createCell(NAME_COLUMN).setCellValue(htmlReportSupport.text(person.getName()));
+            row.createCell(LAST_NAME_COLUMN).setCellValue(htmlReportSupport.text(person.getLastName()));
+            row.createCell(DOCUMENT_COLUMN).setCellValue(htmlReportSupport.text(person.getDocumentType()) + " "
                     + htmlReportSupport.text(person.getDocumentNumber()));
-            row.createCell(3).setCellValue(htmlReportSupport.text(person.getEmail()));
-            row.createCell(4).setCellValue(htmlReportSupport.text(person.getRole()));
-            row.createCell(5).setCellValue(
-                    "I".equalsIgnoreCase(person.getState()) ? "INACTIVO" : "ACTIVO");
+            row.createCell(EMAIL_COLUMN).setCellValue(htmlReportSupport.text(person.getEmail()));
+            row.createCell(ROLE_COLUMN).setCellValue(htmlReportSupport.text(person.getRole()));
+            row.createCell(STATE_COLUMN).setCellValue(
+                    INACTIVE_STATE.equalsIgnoreCase(person.getState()) ? "INACTIVO" : "ACTIVO");
         }
     }
 
@@ -109,8 +116,8 @@ public class PersonReportExporter {
                     .append(htmlReportSupport.tableCell(person.getEmail()))
                     .append(htmlReportSupport.tableCell(person.getRole()))
                     .append(htmlReportSupport.tableCell(
-                            "I".equalsIgnoreCase(person.getState()) ? "INACTIVO" : "ACTIVO",
-                            "I".equalsIgnoreCase(person.getState())
+                            INACTIVE_STATE.equalsIgnoreCase(person.getState()) ? "INACTIVO" : "ACTIVO",
+                            INACTIVE_STATE.equalsIgnoreCase(person.getState())
                                     ? "estado-inactivo" : "estado-activo"))
                     .append("</tr>");
         }

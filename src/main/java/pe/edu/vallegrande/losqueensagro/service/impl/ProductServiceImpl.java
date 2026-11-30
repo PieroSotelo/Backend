@@ -10,6 +10,7 @@ import pe.edu.vallegrande.losqueensagro.repository.mongo.SupplierRepository;
 import pe.edu.vallegrande.losqueensagro.service.ProductService;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvContentReader;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvLineParser;
+import pe.edu.vallegrande.losqueensagro.service.support.LifecycleTransitionSupport;
 import pe.edu.vallegrande.losqueensagro.service.support.ProductReportExporter;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -43,6 +44,16 @@ public class ProductServiceImpl implements ProductService {
     private static final String ALL_STATES = "T";
     // A minimum protects bulk imports from accidentally creating incomplete catalogs.
     private static final int MIN_IMPORT_RECORDS = 10;
+    private static final int PRODUCT_COLUMN_COUNT = 9;
+    private static final int CATEGORY_COLUMN = 0;
+    private static final int SUPPLIER_COLUMN = 1;
+    private static final int NAME_COLUMN = 2;
+    private static final int DESCRIPTION_COLUMN = 3;
+    private static final int MEDIA_UNIT_COLUMN = 4;
+    private static final int UNIT_PRICE_COLUMN = 5;
+    private static final int QUANTITY_COLUMN = 6;
+    private static final int EXPIRATION_DATE_COLUMN = 7;
+    private static final int STATE_COLUMN = 8;
     private static final String CSV_HEADER = "category_id,supplier_id,name,description,media_unit,unit_price,quantity,expiration_date,state";
 
     @Override
@@ -92,22 +103,20 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public Mono<Product> delete(String id) {
-        return productRepository.findById(id)
-                .flatMap(existing -> {
-                    existing.setState(INACTIVE);
-                    existing.setDeletedDate(LocalDateTime.now());
-                    return productRepository.save(existing);
-                });
+        return LifecycleTransitionSupport.deactivate(
+                productRepository.findById(id),
+                existing -> existing.setState(INACTIVE),
+                existing -> existing.setDeletedDate(LocalDateTime.now()),
+                productRepository::save);
     }
 
     @Override
     public Mono<Product> restore(String id) {
-        return productRepository.findById(id)
-                .flatMap(existing -> {
-                    existing.setState(ACTIVE);
-                    existing.setRestoredDate(LocalDateTime.now());
-                    return productRepository.save(existing);
-                });
+        return LifecycleTransitionSupport.restore(
+                productRepository.findById(id),
+                existing -> existing.setState(ACTIVE),
+                existing -> existing.setRestoredDate(LocalDateTime.now()),
+                productRepository::save);
     }
 
     @Override
@@ -190,30 +199,44 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private Flux<Product> parseProducts(String content) {
-        List<String> lines = content.lines()
+        List<String> lines = normalizedLines(content);
+        validateImportHeader(lines);
+        List<String> productLines = importRecords(lines);
+        return toProducts(productLines);
+    }
+
+    private List<String> normalizedLines(String content) {
+        if (content == null) {
+            return List.of();
+        }
+        return content.lines()
                 .map(String::trim)
                 .filter(line -> !line.isBlank())
                 .toList();
+    }
 
+    private void validateImportHeader(List<String> lines) {
         if (lines.isEmpty()) {
-            return Flux.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "El archivo CSV está vacío"));
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El archivo CSV está vacío");
         }
-
         String header = lines.getFirst();
         if (!CSV_HEADER.equalsIgnoreCase(header)) {
-            return Flux.error(new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "El encabezado debe ser: " + CSV_HEADER));
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El encabezado debe ser: " + CSV_HEADER);
         }
+    }
 
+    private List<String> importRecords(List<String> lines) {
         List<String> productLines = lines.subList(1, lines.size());
         if (productLines.size() < MIN_IMPORT_RECORDS) {
-            return Flux.error(new ResponseStatusException(
+            throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "El archivo CSV debe contener al menos " + MIN_IMPORT_RECORDS + " productos"));
+                    "El archivo CSV debe contener al menos " + MIN_IMPORT_RECORDS + " productos");
         }
+        return productLines;
+    }
 
+    private Flux<Product> toProducts(List<String> productLines) {
         return Flux.fromIterable(productLines)
                 .index()
                 .map(entry -> parseProduct(entry.getT1().intValue() + 2, entry.getT2()));
@@ -224,23 +247,23 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private Product parseProduct(int lineNumber, List<String> values) {
-        if (values.size() != 9) {
+        if (values.size() != PRODUCT_COLUMN_COUNT) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "La línea " + lineNumber + " debe contener 9 columnas");
+                    "La línea " + lineNumber + " debe contener " + PRODUCT_COLUMN_COUNT + " columnas");
         }
 
         try {
             return Product.builder()
-                    .categoryId(required(values.get(0), "category_id", lineNumber))
-                    .supplierId(required(values.get(1), "supplier_id", lineNumber))
-                    .name(required(values.get(2), "name", lineNumber))
-                    .description(values.get(3))
-                    .mediaUnit(values.get(4))
-                    .unitPrice(parseDouble(values.get(5), "unit_price", lineNumber))
-                    .quantity(parseInteger(values.get(6), "quantity", lineNumber))
-                    .expirationDate(parseDate(values.get(7), "expiration_date", lineNumber))
-                    .state(values.get(8).isBlank() ? ACTIVE : values.get(8))
+                    .categoryId(required(values.get(CATEGORY_COLUMN), "category_id", lineNumber))
+                    .supplierId(required(values.get(SUPPLIER_COLUMN), "supplier_id", lineNumber))
+                    .name(required(values.get(NAME_COLUMN), "name", lineNumber))
+                    .description(values.get(DESCRIPTION_COLUMN))
+                    .mediaUnit(values.get(MEDIA_UNIT_COLUMN))
+                    .unitPrice(parseDouble(values.get(UNIT_PRICE_COLUMN), "unit_price", lineNumber))
+                    .quantity(parseInteger(values.get(QUANTITY_COLUMN), "quantity", lineNumber))
+                    .expirationDate(parseDate(values.get(EXPIRATION_DATE_COLUMN), "expiration_date", lineNumber))
+                    .state(values.get(STATE_COLUMN).isBlank() ? ACTIVE : values.get(STATE_COLUMN))
                     .build();
         } catch (ResponseStatusException exception) {
             throw exception;

@@ -7,6 +7,7 @@ import org.springframework.web.server.ResponseStatusException;
 import pe.edu.vallegrande.losqueensagro.model.Category;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.CategoryRepository;
 import pe.edu.vallegrande.losqueensagro.service.CategoryService;
+import pe.edu.vallegrande.losqueensagro.service.support.LifecycleTransitionSupport;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvContentReader;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -60,20 +61,20 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     public Mono<Category> delete(String id) {
-        return findById(id).flatMap(existing -> {
-            existing.setState(INACTIVE);
-            existing.setDeletedDate(LocalDateTime.now());
-            return categoryRepository.save(existing);
-        });
+        return LifecycleTransitionSupport.deactivate(
+                findById(id),
+                existing -> existing.setState(INACTIVE),
+                existing -> existing.setDeletedDate(LocalDateTime.now()),
+                categoryRepository::save);
     }
 
     @Override
     public Mono<Category> restore(String id) {
-        return findById(id).flatMap(existing -> {
-            existing.setState(ACTIVE);
-            existing.setRestoredDate(LocalDateTime.now());
-            return categoryRepository.save(existing);
-        });
+        return LifecycleTransitionSupport.restore(
+                findById(id),
+                existing -> existing.setState(ACTIVE),
+                existing -> existing.setRestoredDate(LocalDateTime.now()),
+                categoryRepository::save);
     }
 
     @Override

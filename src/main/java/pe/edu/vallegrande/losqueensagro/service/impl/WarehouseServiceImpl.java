@@ -8,6 +8,7 @@ import pe.edu.vallegrande.losqueensagro.model.Warehouse;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.GeographicLocationRepository;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.WarehouseRepository;
 import pe.edu.vallegrande.losqueensagro.service.WarehouseService;
+import pe.edu.vallegrande.losqueensagro.service.support.LifecycleTransitionSupport;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -85,20 +86,20 @@ public class WarehouseServiceImpl implements WarehouseService {
 
     @Override
     public Mono<Warehouse> delete(String id) {
-        return findById(id).flatMap(existing -> {
-            existing.setState(INACTIVE);
-            existing.setDeletedDate(LocalDateTime.now());
-            return warehouseRepository.save(existing);
-        });
+        return LifecycleTransitionSupport.deactivate(
+                findById(id),
+                existing -> existing.setState(INACTIVE),
+                existing -> existing.setDeletedDate(LocalDateTime.now()),
+                warehouseRepository::save);
     }
 
     @Override
     public Mono<Warehouse> restore(String id) {
-        return findById(id).flatMap(existing -> {
-            existing.setState(ACTIVE);
-            existing.setRestoredDate(LocalDateTime.now());
-            return warehouseRepository.save(existing);
-        });
+        return LifecycleTransitionSupport.restore(
+                findById(id),
+                existing -> existing.setState(ACTIVE),
+                existing -> existing.setRestoredDate(LocalDateTime.now()),
+                warehouseRepository::save);
     }
 
     private Mono<Void> validateGeographicCode(String geographicCode) {

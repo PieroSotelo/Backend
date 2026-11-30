@@ -9,6 +9,7 @@ import pe.edu.vallegrande.losqueensagro.model.Supplier;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.SupplierRepository;
 import pe.edu.vallegrande.losqueensagro.repository.mongo.GeographicLocationRepository;
 import pe.edu.vallegrande.losqueensagro.service.SupplierService;
+import pe.edu.vallegrande.losqueensagro.service.support.LifecycleTransitionSupport;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvContentReader;
 import pe.edu.vallegrande.losqueensagro.service.support.CsvLineParser;
 import pe.edu.vallegrande.losqueensagro.service.support.SupplierReportExporter;
@@ -89,22 +90,20 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public Mono<Supplier> delete(String id) {
-        return findById(id)
-                .flatMap(existing -> {
-                    existing.setState(INACTIVE);
-                    existing.setDeletedDate(LocalDateTime.now());
-                    return supplierRepository.save(existing);
-                });
+        return LifecycleTransitionSupport.deactivate(
+                findById(id),
+                existing -> existing.setState(INACTIVE),
+                existing -> existing.setDeletedDate(LocalDateTime.now()),
+                supplierRepository::save);
     }
 
     @Override
     public Mono<Supplier> restore(String id) {
-        return findById(id)
-                .flatMap(existing -> {
-                    existing.setState(ACTIVE);
-                    existing.setRestoredDate(LocalDateTime.now());
-                    return supplierRepository.save(existing);
-                });
+        return LifecycleTransitionSupport.restore(
+                findById(id),
+                existing -> existing.setState(ACTIVE),
+                existing -> existing.setRestoredDate(LocalDateTime.now()),
+                supplierRepository::save);
     }
 
     @Override
