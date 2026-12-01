@@ -31,6 +31,12 @@ La aplicación lee su configuración de variables de entorno. Los valores predet
 | `SQL_SERVER_DATABASE` | `losqueens_db` |
 | `SQL_SERVER_USERNAME` | `sa` |
 | `SQL_SERVER_PASSWORD` | Configurado en `application.yml` |
+| `CORS_ALLOWED_ORIGINS` | `*` |
+
+La API permite peticiones CORS a `/api/**` desde cualquier origen por defecto
+(incluyendo Expo local e IPs públicas). Para restringir a orígenes específicos,
+configura `CORS_ALLOWED_ORIGINS` como una lista separada por comas (por ejemplo,
+`http://localhost:8082,http://<IP_PUBLICA>:30080`).
 
 Configura `SQL_SERVER_PASSWORD` y las demás credenciales mediante variables de entorno antes de ejecutar; no uses credenciales de ejemplo en entornos compartidos o de producción.
 

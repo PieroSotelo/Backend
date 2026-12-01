@@ -15,7 +15,6 @@ import pe.edu.vallegrande.losqueensagro.service.PersonService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/api/people")
 @Tag(name = "Person API", description = "Endpoints para gestionar personas con Mongo Reactive")

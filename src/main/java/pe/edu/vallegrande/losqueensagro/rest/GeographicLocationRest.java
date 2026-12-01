@@ -15,7 +15,6 @@ import pe.edu.vallegrande.losqueensagro.service.GeographicLocationService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/api/geographic-locations")
 @Tag(name = "ubigeo-controller", description = "Endpoints de consulta de ubigeos")
